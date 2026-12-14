@@ -1,0 +1,14 @@
+# Only the files listed here are published. Everything else stays local.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/build.cmd
+!/test.cmd
+!/src/
+!/tests/
+/tests/*
+!/tests/*.cs
+!/tests/build-tests.cmd
+!/tests/measure.ps1
+!/tests/pack.ps1
