@@ -8,11 +8,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-// Her not ayrı bir metin dosyasıdır. Silinen not çöp klasörüne taşınır.
+// Each note is a separate text file. Deleted notes are moved to the trash folder.
 static class Notes {
  public static string Dir{get{return Path.Combine(Env.Data,"notes");}}
  static string Trash{get{return Path.Combine(Dir,"trash");}}
- static readonly Dictionary<string,string> memory=new Dictionary<string,string>(); // önizleme notları ve diske yazılamayanlar
+ static readonly Dictionary<string,string> memory=new Dictionary<string,string>(); // preview notes and notes that could not be written to disk
  public static void Forget(){memory.Clear();NotesSheet.Forget();}
  public static List<string> List(){
   var a=new List<string>();try{if(Directory.Exists(Dir))a.AddRange(Directory.GetFiles(Dir,"*.txt").OrderByDescending(f=>File.GetLastWriteTimeUtc(f)).Select(f=>Path.GetFileName(f)));}catch(Exception e){Env.Log("notes list failed "+e.GetType().Name);}
@@ -21,7 +21,7 @@ static class Notes {
  public static string Read(string n){string t;if(memory.TryGetValue(n,out t))return t;try{return File.ReadAllText(Path.Combine(Dir,n),Encoding.UTF8);}catch(Exception e){Env.Log("note read failed "+e.GetType().Name);return null;}}
  public static string NewName(){string b=DateTime.Now.ToString("yyyyMMdd-HHmmss"),n=b+".txt";for(int i=2;File.Exists(Path.Combine(Dir,n))||memory.ContainsKey(n);i++)n=b+"-"+i+".txt";return n;}
  public static bool Write(string n,string t){if(Env.ReadOnly){memory[n]=t;return true;}if(!Store.Write(Path.Combine(Dir,n),t))return false;memory.Remove(n);return true;}
- // Diske yazılamamış, yalnız bellekte duran not mu? Açılınca yazma yeniden denenir.
+ // Is this note only in memory because it could not be written to disk? Writing is retried when it is opened.
  public static bool Waiting(string n){return !Env.ReadOnly&&memory.ContainsKey(n);}
  public static DateTime When(string n){string f=Path.Combine(Dir,n);return !memory.ContainsKey(n)&&File.Exists(f)?File.GetLastWriteTime(f):DateTime.Now;}
  public static void Keep(string n,string t){memory[n]=t;}
@@ -33,8 +33,8 @@ static class Notes {
  public static string Title(string text){foreach(var l in (text??"").Split('\n')){var t=l.Trim();if(t!="")return t.Length>60?t.Substring(0,60):t;}return "Empty note";}
 }
 
-// Düz metin gövdesi. İşaretli satır dosyada "☐ " / "☑ " olarak durur; kutular yalnız ekranda çizilir.
-// Yalnız not editöründe gri tonlu yumuşatma. Windows'un genel yazı ayarlarına dokunulmaz.
+// Plain text body. Checklist lines are stored in the file as "☐ " / "☑ "; the boxes are drawn only on screen.
+// Greyscale smoothing in the note editor only. Windows' global text settings are not touched.
 class NoteTextBox:TextBox {
  [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern IntPtr CreateFontW(int height,int width,int escapement,int orientation,int weight,uint italic,uint underline,uint strike,uint charset,uint output,uint clip,uint quality,uint pitch,string face);
  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
@@ -55,7 +55,7 @@ class Edit_:NoteTextBox {
  public readonly float K;public readonly Bar Scroll;string text="";
  [DllImport("user32.dll")] static extern bool HideCaret(IntPtr h);
  [DllImport("user32.dll")] static extern bool ShowCaret(IntPtr h);
- // Windows ☑ işaretini ☐ işaretinden geniş çizer ve satırlar kayar. Kutuda aynı genişlikte bir vekil durur; dosyaya ve panoya hep ☑ gider.
+ // Windows draws ☑ wider than ☐, which shifts lines. The box holds a stand-in of the same width; files and the clipboard always get ☑.
  const char Open='☐',Real='☑',Stand='❑',Dot='•';char done=Stand;
  bool Done(char c){return c==done||c==Real;}
  string Raw(string t){return done==Real?t:t.Replace(Stand,Real);}string Seen(string t){return t.Replace(Real,done);}
@@ -90,7 +90,7 @@ class Edit_:NoteTextBox {
  int LineStart(int at){return at<=0?0:text.LastIndexOf('\n',at-1)+1;}
  string LineAt(int s){int e=text.IndexOf('\r',s);if(e<0)e=text.Length;return text.Substring(s,e-s);}
  void Swap(int s,int n,string t){Select(s,n);SelectedText=t;}
- // Seçili satırlara liste işareti koyar; hepsi zaten işaretliyse kaldırır.
+ // Adds a list marker to the selected lines; removes it if they all have one already.
  public void List_(bool check){
   int a=LineStart(SelectionStart),z=SelectionStart+SelectionLength,e=text.IndexOf('\r',z);if(e<0)e=text.Length;var l=text.Substring(a,e-a).Split(new[]{"\r\n"},StringSplitOptions.None);
   Func<string,bool> has=x=>{string m=Mark(x);return m!=""&&(m[0]==Dot)!=check;};bool off=l.All(has);string t=String.Join("\r\n",l.Select(x=>off?x.Substring(Mark(x).Length):has(x)?x:(check?Open:Dot)+" "+x.Substring(Mark(x).Length)));
@@ -103,12 +103,12 @@ class Edit_:NoteTextBox {
  protected override void OnKeyDown(KeyEventArgs e){
   if(e.KeyCode==Keys.Enter&&e.Control){Tick_(SelectionStart);e.SuppressKeyPress=true;}
   else if(e.KeyCode==Keys.A&&e.Control){SelectAll();e.SuppressKeyPress=true;}
-  // Liste satırında Enter işareti sürdürür; boş liste satırında kaldırır.
+  // On a list line, Enter continues the marker; on an empty list line, it removes it.
   else if(e.KeyCode==Keys.Enter&&SelectionLength==0&&!e.Shift){int s=LineStart(SelectionStart);string l=LineAt(s),m=Mark(l);if(m!=""&&SelectionStart>=s+m.Length){if(l.Trim().Length==m.Trim().Length)Swap(s,l.Length,"");else SelectedText="\r\n"+(m[0]==Dot?Dot:Open)+" ";e.SuppressKeyPress=true;}}
   base.OnKeyDown(e);
  }
 }
-// Not başlığı: dosyanın ilk satırı. Çok satırlı yapıştırmada kalan satırlar gövdeye gider.
+// Note title: the first line of the file. When several lines are pasted, the rest go to the body.
 class TitleBox:NoteTextBox {
  public Action<string> Rest;
  public TitleBox(){BorderStyle=BorderStyle.None;MaxLength=0;}
@@ -122,7 +122,7 @@ class Status:Control {
  protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.Clear(BackColor);Ui.Smooth(g);int w=Ui.Wide(g,Text,Font),x=Math.Max(0,Width-w);if(Icon!="")Ui.Icon(g,Icon,Icons,Tint,new RectangleF(x-21*K,0,16*K,Height));Ui.Say(g,Text,Font,Look.Sub,new Rectangle(x,0,Width-x,Height));}
 }
 
-// Üç yerleşim tek veri ve tek düzenleyici kullanır: Midnight sol liste, Paper üst sekmeler, Orbit katlanır satırlar.
+// The three layouts share the same data and editor: Midnight has a list on the left, Paper has tabs on top, Orbit has collapsible rows.
 class NotesSheet:Sheet {
  class Spot{public string Note;public int Start,Length,Line,HeadStart,HeadLength;public bool Title,Folded;}static Spot spot;
  static string Look_{get{return Look.Design;}}static int Wide{get{return Look_=="paper"?588:Look_=="orbit"?520:720;}}
@@ -174,7 +174,7 @@ class NotesSheet:Sheet {
  }
  Color Dot(int i){return new[]{Look.Accent,Look.Mint,Look.Lilac}[Math.Max(0,i)%3];}
  void Set(Control c,float x,float y,float w,float h){c.SetBounds(P(x),P(y),P(w),P(h));}
- // Ortak düzenleyici: başlık, tarih, gövde, altta araçlar ve kayıt durumu.
+ // Shared editor: title, date, body, with tools and save status at the bottom.
  void Editor(float x,float y,float w,float bottom,bool tools){
   float tx=Look_=="orbit"?x+22:x,cut=Look_=="orbit"?112:76;Set(head,tx,y,w-cut-(tx-x),34);head.Top=P(y)+Math.Max(0,(P(34)-head.PreferredHeight)/2);Set(date,tx-3,y+38,w-40,20);
   float r=x+w;if(Look_=="orbit"){Set(fold,r-32,y,34,34);r-=36;}Set(del,r-32,y,34,34);Set(undo,r-68,y,34,34);
@@ -204,7 +204,7 @@ class NotesSheet:Sheet {
    }
   }
  }
- // ---- Veri ----
+ // ---- Data ----
  static void Split(string t,out string head,out string rest,out bool brk){
   int n=t.IndexOf('\n');string first=(n<0?t:t.Substring(0,n)).TrimEnd('\r');if(first.Length>120){head="";rest=t;brk=false;return;}head=first;rest=n<0?"":t.Substring(n+1);brk=n>=0;
  }
@@ -219,7 +219,7 @@ class NotesSheet:Sheet {
  void Show_(string t){
   loading=true;string a,b;string raw=t.Replace("\r\n","\n").Replace("\n","\r\n");
   Split(raw,out a,out b,out split);
-  // Başlığa sığmayan ilk satırı bölmeden gövdeye al. Kaydedilen metin değişmez.
+  // Move a first line that does not fit the title into the body without splitting it. The saved text does not change.
   if(a.Length>0&&Ui.Wide(null,a,head.Font)>head.ClientSize.Width-P(8)){
    a="";b=raw;split=false;
   }
@@ -230,13 +230,13 @@ class NotesSheet:Sheet {
  void State(){state.Set(Env.ReadOnly?"":Glyph.Check,Env.ReadOnly?"Preview only":open==null?"Saves automatically":"Saved",Look.Mint);undo.Visible=gone!=null&&!folded;del.Enabled=open!=null;}
  static string When(string n){var d=Notes.When(n);var en=System.Globalization.CultureInfo.GetCultureInfo("en-US");return (d.Date==DateTime.Today?"Today":d.Date==DateTime.Today.AddDays(-1)?"Yesterday":d.ToString(d.Year==DateTime.Today.Year?"d MMMM":"d MMMM yyyy",en))+", "+d.ToString("HH:mm",en);}
  void Nav_(){bool was=loading;loading=true;int i=names.IndexOf(open);if(list!=null){list.Fill(names.Count,i<0?-2:i);}else if(tabs!=null)tabs.Set(titles.ToArray(),i);else Orbit();loading=was;}
- // Yazarken listedeki ad da değişir.
+ // The name in the list also changes while typing.
  void Named(){int i=names.IndexOf(open);if(i<0)return;string raw=Text_;titles[i]=Notes.Title(raw);snippets[i]=Snip(raw);if(list!=null)list.Invalidate();else if(tabs!=null)tabs.Set(titles.ToArray(),i);}
  void Reload(string pick){
   names=Notes.List();titles=new List<string>();snippets=new List<string>();foreach(string n in names){string raw=Notes.Read(n);titles.Add(Notes.Title(raw));snippets.Add(Snip(raw));}open=pick!=null&&names.Contains(pick)?pick:names.FirstOrDefault();
   Nav_();string t=open==null?"":Notes.Read(open);head.ReadOnly=box.ReadOnly=t==null;Show_(t??"This note could not be read.");date.Text=open==null?"New note":When(open);if(open!=null&&Notes.Waiting(open)){dirty=true;save.Start();Say();}
  }
- // Yazma olmazsa metin kutuda kalır ve yeniden denenir.
+ // If writing fails, the text stays in the box and is retried.
  public bool Save(){
   save.Stop();if(!dirty)return true;bool fresh=open==null;string t=Text_;if(fresh&&t.Trim()==""){dirty=false;State();return true;}if(fresh)open=Notes.NewName();
   if(!Notes.Write(open,t)){state.Set("","Not saved, trying again",Look.Accent);if(fresh)open=null;if(!IsDisposed)save.Start();return false;}
@@ -254,7 +254,7 @@ class NotesSheet:Sheet {
  protected override void Dispose(bool d){if(d)save.Dispose();base.Dispose(d);}
 }
 
-// Dosya rafı: yalnız yollar tutulur, dosyalara dokunulmaz.
+// File shelf: only paths are kept; the files are not touched.
 static class Shelf {
  public const int Max=100;public static List<string> Items;
  static string File_{get{return Env.FileIn("shelf.txt");}}
@@ -264,9 +264,9 @@ static class Shelf {
  public static void Remove(string p){Items.Remove(p);Save();}
  public static void Clear(){Load();Items.Clear();Save();}
  public static bool Network(string p){return p.StartsWith("\\\\");}
- // Ağ yolu yoklanmaz: kapalı sunucu arayüzü bekletir.
+ // Network paths are not probed: a server that is down would block the interface.
  public static bool Missing(string p){return !Network(p)&&!File.Exists(p)&&!Directory.Exists(p);}
- // Dışarı sürüklerken yalnız kopya ve kısayola izin verilir; taşıma olmadığı için kaynak yerinde kalır.
+ // Dragging out allows only copy and shortcut; since nothing is moved, the source stays in place.
  public const DragDropEffects Out=DragDropEffects.Copy|DragDropEffects.Link;
  public static DragDropEffects In(DragDropEffects allowed){return (allowed&DragDropEffects.Link)!=0?DragDropEffects.Link:(allowed&DragDropEffects.Copy)!=0?DragDropEffects.Copy:DragDropEffects.None;}
 }

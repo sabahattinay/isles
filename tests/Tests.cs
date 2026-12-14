@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-// Otomatik testler. Gerçek Windows görev çubuğuna dokunmaz: gözetici sahte çubuk pencereleriyle denenir.
+// Automated tests. The real Windows taskbar is not touched: the guard is tested with fake bar windows.
 static partial class Tests {
  [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr h);
  [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr h);
@@ -195,7 +195,7 @@ static partial class Tests {
   }
   if(mons.Count>1){var other=mons.Find(m=>m.H!=mon.H);Native.SetWindowPos(h1,IntPtr.Zero,other.Bounds.Left+100,other.Bounds.Top+100,0,0,0x15);Model.Set.MonitorOnly=true;Pump(200);
    Ok("05","window moved to another display: icon follows",Wait(()=>{var i=item();return Model.For(other.H).Contains(i)&&!Model.For(mon.H).Contains(i);}));Model.Set.MonitorOnly=false;}
-  // Fare yeri benzetilir; gerçek fareye dokunulmaz.
+  // The mouse position is simulated; the real mouse is not touched.
   var rp=Pointer.Pos;var ro=Pointer.Over;Native.SetWindowPos(h1,IntPtr.Zero,mon.Bounds.Left+100,mon.Bounds.Top+100,0,0,0x15);Pump(200);item();App.UpdateAll();
   Point at=new Point(d.Left+d.Width/2,d.IconCenter(key));Pointer.Pos=()=>at;Pointer.Over=q=>d.Handle;bool hov=Wait(()=>{d.HoverTick();return Previews.Current!=null;},2000);at=new Point(mon.Bounds.Left+300,mon.Bounds.Bottom-200);bool hid2=Wait(()=>{Previews.Refresh_(true);return Previews.Current==null;},2000);Pointer.Pos=rp;Pointer.Over=ro;
   Ok("04","hover opens preview, leaving closes it",hov&&hid2,"open="+hov+" close="+hid2);
@@ -238,7 +238,7 @@ static partial class Tests {
   if(before!=IntPtr.Zero)Native.SetForegroundWindow(before);
  }
  static void StartupTests(){
-  string reg=null;Startup.Read=()=>reg;Startup.Write=v=>reg=v; // gerçek başlangıç kaydına dokunulmaz
+  string reg=null;Startup.Read=()=>reg;Startup.Write=v=>reg=v; // the real startup entry is not touched
   bool off=!Startup.Enabled;Startup.Enabled=true;bool on=Startup.Enabled;Startup.Enabled=false;Ok("07","start with Windows: off by default, on, off again",off&&on&&!Startup.Enabled);
  }
 

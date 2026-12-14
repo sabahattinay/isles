@@ -101,7 +101,7 @@ class SearchSheet:Sheet {
  internal void AddApps(IEnumerable<AppItem> apps,HashSet<string> known){
   foreach(var app in apps)if(known.Add(app.Name))AddHit(app.Name,"App",Glyph.Window,()=>OpenApp(app));
  }
- // Başlat menüsünde .lnk dosyası olmayan Windows uygulamaları. Yalnız arama açıldığında çalışır.
+ // Windows apps without a .lnk file in the Start menu. Runs only when search is opened.
  internal static List<AppItem> InstalledApps(){
   var result=new List<AppItem>();
   dynamic shell=null,folder=null,items=null;

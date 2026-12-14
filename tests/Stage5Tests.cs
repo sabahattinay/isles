@@ -5,10 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-// 0.5.0: kişiselleştirme.
+// 0.5.0: personalization.
 static partial class Tests {
  static void ClearOpt(){Model.Set.Opt.Clear();Model.Set.Theme="dark";Model.Set.Glass="auto";Model.Set.Motion="off";Model.Set.Blur=true;Look.Refresh(Model.Set);}
- // Kırpılan ya da taşan öğe: kendi kabına sığmayan, yatayda kesilen ya da metni sığmayan etiket. Kaydırılan içerik dikeyde taşabilir.
+ // Clipped or overflowing item: does not fit its container, is cut off horizontally, or is a label whose text does not fit. Scrolled content may overflow vertically.
  static string Cut(Sheet s){
   foreach(var c in AllOf(s)){if(!c.Visible||c==s||c is Bar)continue;var p=c.Parent;if(p==null)continue;bool scroll=p.Parent!=null&&p.Parent.Parent==s;
    if(c.Left<0&&!(p.Parent==s)||c.Right>p.ClientSize.Width+(p.Parent==s?4:0)||!scroll&&p.Parent!=s&&!(p is Field)&&(c.Top<0||c.Bottom>p.ClientSize.Height))return c.GetType().Name+" \""+c.Text+"\" "+c.Bounds+" in "+p.ClientSize;

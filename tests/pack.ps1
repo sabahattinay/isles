@@ -1,4 +1,4 @@
-# Resimleri yan yana tek dosyada toplar. pack.ps1 -Out x.png -In a.png,b.png [-Height 900]
+# Combines images side by side into one file. pack.ps1 -Out x.png -In a.png,b.png [-Height 900]
 param([string]$Out,[string[]]$In,[int]$Height=0,[int]$Wrap=0)
 Add-Type -AssemblyName System.Drawing
 $ims=@($In|%{[Drawing.Image]::FromFile((Resolve-Path $_).Path)});$pos=@();$x=12;$y=12;$row=0;$mw=0

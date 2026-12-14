@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
-// Odağı çalmayan küçük pencere tabanı.
+// Base for small windows that do not steal focus.
 class Popup:Form {
  protected Skin Shell;protected void Dress(float k,float radius,bool fade){Shell=new Skin(this,k,radius,fade);}
  protected void Pop(Mon m,Size slide){Shell.Before(true,slide);((Control)this).Show();Shell.After(m,true,slide);}
@@ -15,7 +15,7 @@ class Popup:Form {
  protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x08000088;return cp;}}
  public Popup(){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;BackColor=Look.Back;}
  protected static void Text_(Graphics g,string t,Font f,Color c,Rectangle r,TextFormatFlags x){var h=g.TextRenderingHint;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SystemDefault;TextRenderer.DrawText(g,t,f,r,c,x|TextFormatFlags.NoPrefix);g.TextRenderingHint=h;}
- // Menü ve önizleme için ortak yer: adanın solunda, monitörün içinde.
+ // Shared placement for menus and previews: to the left of the island, inside the monitor.
  public static Rectangle Near(Size s,IsleDock d,int along){
   var a=d.Monitor.Bounds;int gap=(int)(12*d.S);if(s.Height<=a.Height-2*gap)a.Inflate(0,-gap);if(s.Width<=a.Width-2*gap&&d.Side!=Edge.Right&&d.Side!=Edge.Left)a.Inflate(-gap,0);
   if(d.Side==Edge.Right)return Place(s,a,d.Left-gap,along);
@@ -52,7 +52,7 @@ class Notice:Popup {
  public static void Block(string t,string b){Show(t,b);if(Env.Test!="")current.timer.Interval=300;Application.Run(current);}
 }
 
-// Sola açılan canlı önizleme: pencere başına bir kart.
+// Live preview that opens to the left: one card per window.
 class Previews:Popup {
  public static Previews Current;public static int LiveThumbs;
  public readonly string Key;public readonly IsleDock Home;
@@ -120,7 +120,7 @@ class Previews:Popup {
   Hide_();var c=Current=new Previews(d,i,w);int n=c.P(8);c.Pop(d.Monitor,d.Side==Edge.Right?new Size(n,0):d.Side==Edge.Left?new Size(-n,0):d.Side==Edge.Top?new Size(0,-n):new Size(0,n));
  }
  public static void Hide_(){if(Current!=null){var c=Current;Current=null;c.Close();c.Dispose();}}
- // Ana zamanlayıcıdan çağrılır: içerik değişimi ve fare uzaklaşınca kapanma.
+ // Called from the main timer: content changes and closing when the mouse moves away.
  public static void Refresh_(bool pointer){
   var c=Current;if(c==null)return;
   var it=Model.Items.Find(i=>i.Key==c.Key);var w=it==null?new List<Win>():Model.Windows(it,c.Home.Monitor.H);

@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Forms;
 
-// Verimlilik araçları. Panel açılana kadar hiçbiri dosya okumaz; pano yalnız açıksa dinlenir.
+// Productivity tools. None of them reads a file until its panel is opened; the clipboard is listened to only when enabled.
 static partial class Modules {
  public static bool Tools{get{return Prefs.On("tools",true);}}
  public static string ToolsStamp{get{return Clips.On?"c":"";}}

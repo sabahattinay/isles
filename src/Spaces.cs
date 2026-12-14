@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-// Başka programın penceresini üstte tutma. Yalnız Isles'ın sabitledikleri geri alınır; çıkışta hepsi bırakılır.
+// Keeps another program's window on top. Only windows pinned by Isles are reverted; all are released on exit.
 static class Tops {
  [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
  static readonly Dictionary<IntPtr,int> mine=new Dictionary<IntPtr,int>();
@@ -25,7 +25,7 @@ static class Tops {
  static bool Fail(){Notice.Show("Window was not changed","It may be running as administrator or not responding.");return false;}
  public static void ReleaseAll(){foreach(var h in mine.Keys.ToList())if(Has(h))Put(h,false);mine.Clear();Save();}
  static void Save(){if(Env.ReadOnly)return;if(mine.Count>0)Store.Write(File_,String.Join("\r\n",mine.Select(m=>m.Key.ToInt64()+" "+m.Value)));else try{File.Delete(File_);}catch{}}
- // Önceki oturum çöktüyse üstte kalan pencereleri bırak.
+ // If the previous session crashed, release the windows left on top.
  public static void Recover(){
   if(Env.ReadOnly||!File.Exists(File_))return;
   try{foreach(var l in File.ReadAllLines(File_)){var p=l.Split(' ');long h;int pid;if(p.Length==2&&long.TryParse(p[0],out h)&&int.TryParse(p[1],out pid)&&Native.Pid(new IntPtr(h))==pid)mine[new IntPtr(h)]=pid;}}catch(Exception e){Env.Log("on-top record failed "+e.GetType().Name);}
@@ -33,15 +33,15 @@ static class Tops {
  }
 }
 
-class SpaceWin{public string Key="",Name="",Path="",Args="",Mon="";public bool Packaged;public int State;public Rectangle Rect;} // Rect ekranın sol üstüne göre; State 0 normal, 1 büyük, 2 küçük
+class SpaceWin{public string Key="",Name="",Path="",Args="",Mon="";public bool Packaged;public int State;public Rectangle Rect;} // Rect is relative to the top left of the screen; State 0 normal, 1 maximized, 2 minimized
 class Space{public string Name="";public Dictionary<string,Size> Mons=new Dictionary<string,Size>();public List<SpaceWin> Wins=new List<SpaceWin>();}
 
-// Çalışma alanı: hangi uygulama hangi ekranda nerede. Pencere başlığı ve belge adı kaydedilmez.
+// Workspace: which app is where on which display. Window titles and document names are not saved.
 static class Spaces {
  [StructLayout(LayoutKind.Sequential)] struct PLACE{public int len,flags,show;public Point min,max;public Native.RECT normal;}
  [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h,ref PLACE p);
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Native.RECT r);
- public static Func<IntPtr,bool> Filter=h=>true; // testte yalnız deneme pencereleri
+ public static Func<IntPtr,bool> Filter=h=>true; // test windows only, in tests
  public static Func<List<Mon>> Displays=Native.Monitors;
  public const int Max=30;public static List<Space> Items;public static Space Before;
  static string File_{get{return Env.FileIn("workspaces.txt");}}
@@ -76,7 +76,7 @@ static class Spaces {
  }
  public static bool Add(Space s){Load();int i=Items.FindIndex(x=>x.Name.Equals(s.Name,StringComparison.OrdinalIgnoreCase));if(i>=0)Items[i]=s;else if(Items.Count>=Max)return false;else Items.Add(s);return Save();}
  public static void Remove(Space s){Items.Remove(s);Save();}
- // Ekran yoksa ya da boyutu değiştiyse oranla küçültülüp çalışma alanının içine alınır.
+ // If the display is missing or its size changed, scale down and fit inside the work area.
  public static Rectangle Fit(Rectangle rel,Size old,Rectangle work){
   double kx=work.Width/(double)old.Width,ky=work.Height/(double)old.Height;int w=Math.Max(Math.Min(200,work.Width),Math.Min(work.Width,(int)(rel.Width*Math.Min(1,kx)))),h=Math.Max(Math.Min(120,work.Height),Math.Min(work.Height,(int)(rel.Height*Math.Min(1,ky))));
   int x=work.Left+(int)(rel.X*kx),y=work.Top+(int)(rel.Y*ky);return new Rectangle(Math.Max(work.Left,Math.Min(x,work.Right-w)),Math.Max(work.Top,Math.Min(y,work.Bottom-h)),w,h);
@@ -85,7 +85,7 @@ static class Spaces {
   var m=mons.Find(x=>Id(x)==w.Mon);lost=m==null;if(m==null)m=mons.Find(x=>x.Bounds.Contains(0,0))??mons[0];Size old;if(!s.Mons.TryGetValue(w.Mon,out old))old=m.Bounds.Size;
   if(!lost&&old==m.Bounds.Size){var r=w.Rect;r.Offset(m.Bounds.Location);return r;}return Fit(w.Rect,old,m.Work);
  }
- // ---- Geri çağırma: ana zamanlayıcıdan adım adım ilerler, arayüzü bekletmez. ----
+ // ---- Restoring: advances step by step from the main timer without blocking the interface. ----
  class Job{public SpaceWin W;public Rectangle To;public IntPtr H;public int Step;public DateTime Due;}
  static readonly List<Job> jobs=new List<Job>();static HashSet<IntPtr> used=new HashSet<IntPtr>();static int placed,refused,fewer;static HashSet<string> absent=new HashSet<string>(),late=new HashSet<string>(),gone=new HashSet<string>();static bool quiet;
  public static bool Busy{get{return jobs.Count>0;}}public static string Report="";
@@ -118,7 +118,7 @@ static class Spaces {
     continue;
    }
    if(now<j.Due)continue;
-   // Farklı ölçekli ekrana geçen pencere kendini yeniden boyutlandırabilir; bu yüzden iki kez yerleştirilir.
+   // A window moving to a display with a different scale may resize itself, so it is placed twice.
    if(j.Step<2){Place(j);j.Step++;j.Due=now.AddMilliseconds(350);continue;}
    if(Done(j))placed++;else refused++;jobs.Remove(j);
   }

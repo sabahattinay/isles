@@ -15,10 +15,10 @@ class Clip{
  public long Bytes{get{return Text!=null?Text.Length*2L:Png.Length+Thumb.Width*Thumb.Height*4L;}}
  public string Title{get{if(Text==null)return "Image "+Size.Width+" × "+Size.Height;var t=Text.Length>400?Text.Substring(0,400):Text;return String.Join(" ",t.Split(new[]{'\r','\n','\t',' '},StringSplitOptions.RemoveEmptyEntries));}}
 }
-// Panonun kendisi. Testlerde sahtesi kullanılır; gerçek pano testte okunmaz.
+// The clipboard itself. Tests use a fake one; the real clipboard is never read in tests.
 interface IClipSource{void Listen(bool on);bool Read(out bool allowed,out string text,out Image image);bool Put(Clip c);}
 
-// Yerel pano geçmişi. Kullanıcı açmadan ne dinleyici ne zamanlayıcı vardır. Sabitlenmeyenler yalnız bellektedir.
+// Local clipboard history. There is no listener or timer until the user turns it on. Unpinned items stay in memory only.
 static class Clips {
  public const int MaxText=200000,MaxPixels=16000000;public const long MaxBytes=16*1024*1024;
  public static IClipSource Source=new RealClipboard();public static List<Clip> Items=new List<Clip>();public static string Skipped="";
@@ -32,7 +32,7 @@ static class Clips {
  public static void Stop(){if(listening)Source.Listen(false);listening=false;StopRetry();foreach(var c in Items)Free(c);Items.Clear();loaded=false;}
  static void StopRetry(){if(retry!=null)retry.Dispose();retry=null;}
  static void Free(Clip c){if(c.Thumb!=null){c.Thumb.Dispose();c.Thumb=null;}}
- // Parola yöneticileri ve gizli içerik için Windows'un tanımladığı işaretler.
+ // Markers defined by Windows for password managers and confidential content.
  public static bool Allowed(Func<string,bool> has,Func<string,int> number){
   if(has("ExcludeClipboardContentFromMonitorProcessing")||has("Clipboard Viewer Ignore"))return false;
   return !has("CanIncludeInClipboardHistory")||number("CanIncludeInClipboardHistory")!=0;
@@ -52,7 +52,7 @@ static class Clips {
   var ui=SynchronizationContext.Current as WindowsFormsSynchronizationContext;
   Work(()=>{Clip c=null;try{c=FromImage(i);}catch(Exception e){Env.Log("image not kept "+e.GetType().Name);}finally{i.Dispose();}if(c==null)return;if(ui!=null)ui.Post(x=>{if(listening)Add(c);else Free(c);Shrink(c.Png.Length);},null);else Add(c);});
  }
- // Büyük resmin kodlama artıkları boşta bellekte kalmasın.
+ // Do not keep leftovers from encoding a large image in memory while idle.
  static void Shrink(int size){if(size<500000)return;Work(()=>{System.Runtime.GCSettings.LargeObjectHeapCompactionMode=System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;GC.Collect();});}
  static Clip FromImage(Image i){using(var m=new MemoryStream()){i.Save(m,ImageFormat.Png);return ImageClip(i,m.ToArray());}}
  static Clip FromPng(byte[] png){
@@ -75,7 +75,7 @@ static class Clips {
   }
   Trim();
  }
- // Sınır aşılınca en eski sabitlenmemiş kayıt düşer.
+ // When the limit is exceeded, the oldest unpinned item is dropped.
  public static void Trim(){
   long sum=Items.Sum(c=>c.Bytes);for(int n=Items.Count-1;n>0&&(Items.Count>Max||sum>MaxBytes);n--)if(!Items[n].Pinned){sum-=Items[n].Bytes;Free(Items[n]);Items.RemoveAt(n);}
  }
@@ -86,7 +86,7 @@ static class Clips {
  public static bool Pin(Clip c){if(!c.Pinned&&Items.Count(x=>x.Pinned)>=50)return false;c.Pinned=!c.Pinned;Save();return true;}
  public static void Remove(Clip c){Items.Remove(c);Free(c);if(c.Pinned)Save();}
  public static void Clear(bool pinned){foreach(var c in Items.Where(x=>pinned||!x.Pinned).ToList()){Items.Remove(c);Free(c);}if(pinned)Save();}
- // Yalnız sabitlenenler diske yazılır; Windows kullanıcı hesabıyla şifrelenir.
+ // Only pinned items are written to disk, encrypted with the Windows user account.
  static void Save(){
   if(Env.ReadOnly)return;var keep=Items.Where(c=>c.Pinned).ToList();
   try{if(keep.Count==0){File.Delete(File_);return;}
@@ -120,7 +120,7 @@ class RealClipboard:IClipSource {
  }
 }
 
-// Seçili kaydın içeriği: metnin ilk satırları ya da resmin kendisi. Resim yalnız seçiliyken açılır.
+// Content of the selected item: the first lines of the text or the image itself. The image is opened only while selected.
 class ClipView:Control {
  Clip c;Image img;public float K=1;
  public ClipView(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);SetStyle(ControlStyles.Selectable,false);AccessibleName="Preview";}

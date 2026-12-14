@@ -1,5 +1,5 @@
 @echo off
-rem Temiz derleme. Surum src\version.txt dosyasindan okunur, cikti surum-X.Y.Z klasorune gider.
+rem Clean build. The version is read from src\version.txt and the output goes to the surum-X.Y.Z folder.
 setlocal
 cd /d "%~dp0"
 set /p VER=<src\version.txt

@@ -1,3 +1,3 @@
 @echo off
-rem Windows cubugunu gizler, 30 saniye sonra geri getirir. Sonuc: data\isles.log
+rem Hides the Windows taskbar and brings it back after 30 seconds. Result: data\isles.log
 start "" "%~dp0Isles.exe" trial 30

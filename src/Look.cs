@@ -10,7 +10,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-// Tema, cam ve hareket kararları. "auto" seçenekleri Windows ayarına uyar.
+// Theme, glass and motion decisions. The "auto" options follow the Windows setting.
 class Pal {
  public string Id,Name,About;public bool Light;public Color Back,Edge,Text,Sub,Accent,Fill,OnFill,Mint,Lilac,Active,Hover,Mark,Card,Track;
  static Color C(int v){return Color.FromArgb(255,v>>16&255,v>>8&255,v&255);}
@@ -23,12 +23,12 @@ class Pal {
 }
 
 static class Look {
- // Tasarım: kullanıcı kart seçtiyse odur. Seçmediyse eski tema ayarından türetilir: dark Midnight, light Paper, auto Windows'a göre ikisinden biri.
+ // Design: the card chosen by the user, if any. Otherwise derived from the old theme setting: dark is Midnight, light is Paper, auto is one of the two depending on Windows.
  public static string Design="midnight";public static bool Contrast_;
  public static Color Accent,Fill,OnFill,Track;
  public static string DesignOf(Settings s,bool systemLight){string d=Prefs.Get(s,"design","");return Pal.All.Any(p=>p.Id==d)?d:s.Theme=="light"||s.Theme=="auto"&&systemLight?"paper":"midnight";}
  public static bool Follows(Settings s){return s.Theme=="auto"&&!Pal.All.Any(p=>p.Id==Prefs.Get(s,"design",""));}
- // Kayıtlı özel renkler silinmez. color.use yoksa eski sürümdeki gibi uygulanır; tema kartı seçilince 0 olur.
+ // Saved custom colours are not deleted. Without color.use they apply as in the earlier version; choosing a theme card sets it to 0.
  public static bool OwnColours(Settings s){return Prefs.Get(s,"color.use","1")!="0"&&(Prefs.Colour(s,"color.back")!=null||Prefs.Colour(s,"color.accent")!=null);}
  public static void Choose(Settings s,string id){s.Opt["design"]=id;if(s.Opt.ContainsKey("color.back")||s.Opt.ContainsKey("color.accent"))s.Opt["color.use"]="0";}
  public static readonly string[] Modes={"auto","solid","subtle","medium","clear","custom"};
@@ -43,12 +43,12 @@ static class Look {
  }
  public static int Percent{get{return (int)Math.Round(Alpha*100.0/255);}}
  // Only the islands use the configured opacity. Panels always have a solid background.
- public static bool Light,Motion,Blur,SysTransparency,SysAnimations;public static int Glass; // 0 düz, 1 hafif, 2 orta, 3 belirgin
+ public static bool Light,Motion,Blur,SysTransparency,SysAnimations;public static int Glass; // 0 solid, 1 subtle, 2 medium, 3 strong
  public static Color Back,Edge,Text,Sub,Mint,Lilac,Active,Hover,Mark,Card;
  static string sig="";
  public static string Stamp{get{return sig;}}
  static int Reg(string n,int d){try{return Convert.ToInt32(Registry.GetValue("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",n,d));}catch{return d;}}
- // Sistem arka plan bulanıklığı Windows 11 22H2 ve sonrasında, saydamlık açıkken vardır.
+ // System backdrop blur is available on Windows 11 22H2 and later while transparency is on.
  public static bool BlurAvailable{get{return SysTransparency&&Build>=22621;}}
  static readonly int Build=ReadBuild();
  static int ReadBuild(){int b;object v=null;try{v=Registry.GetValue("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion","CurrentBuildNumber","0");}catch{}return int.TryParse(v as string,out b)?b:0;}
@@ -66,20 +66,20 @@ static class Look {
   if(contrast){Func<Color,Color> o=c=>Color.FromArgb(255,c.R,c.G,c.B);Back=Card=o(SystemColors.Window);Text=Sub=Edge=Mark=o(SystemColors.WindowText);Light=Lum(Back)>.4;Fill=o(SystemColors.Highlight);OnFill=o(SystemColors.HighlightText);Accent=Mint=Lilac=Text;Hover=Active=Mix(Back,Text,.15);Track=Mix(Back,Text,.35);}
   if(!contrast&&OwnColours(s))Tint(Prefs.Colour(s,"color.back"),Prefs.Colour(s,"color.accent"));
   int level=Glass==0?255:Blur?new[]{0,204,179,153}[Glass]:new[]{0,242,227,209}[Glass],own=Prefs.Num(s,"opacity",0,60,100);if(see&&own>0&&s.Glass!="solid"){level=(int)Math.Round(own*2.55);if(level<255&&Glass==0)Glass=1;if(level==255){Glass=0;Blur=false;}}
-  // Özel renkte yazı siyah ve beyaz arka planın ikisinde de okunana kadar zemin doldurulur.
+  // With a custom colour, the background is made more opaque until text is readable over both black and white.
   if(!Blur)while(level<255&&new[]{Text,Sub,Mint,Lilac,Accent}.Any(c=>Worst(c,level)<4.5))level++;Alpha=level;
   string n=SysTransparency+"|"+contrast+"|"+Alpha+"|"+Text.ToArgb()+"|"+Light+"|"+Motion+"|"+Glass+"|"+Blur+"|"+Mint.ToArgb()+"|"+Back.ToArgb()+"|"+Accent.ToArgb()+"|"+Design;bool changed=n!=sig;sig=n;return changed;
  }
- // Bulanıklık yoksa zemin daha dolu tutulur ki yazı her arka planda okunsun.
+ // Without blur, the background is kept more opaque so text is readable over any backdrop.
  public static int Alpha=255;
- // Panel renkleri değişti mi?
+ // Have the panel colours changed?
  public static string Palette{get{return Back.ToArgb()+"|"+Text.ToArgb()+"|"+Mint.ToArgb()+"|"+Accent.ToArgb()+"|"+Design;}}
  static double Lum(Color c){Func<int,double> f=v=>{double x=v/255.0;return x<=.03928?x/12.92:Math.Pow((x+.055)/1.055,2.4);};return .2126*f(c.R)+.7152*f(c.G)+.0722*f(c.B);}
  public static double Contrast(Color a,Color b){double x=Lum(a),y=Lum(b);return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
  public static Color Mix(Color a,Color b,double k){return Color.FromArgb((int)Math.Round(a.R+(b.R-a.R)*k),(int)Math.Round(a.G+(b.G-a.G)*k),(int)Math.Round(a.B+(b.B-a.B)*k));}
  static double Worst(Color c,int alpha){return Math.Min(Contrast(c,Mix(Color.Black,Back,alpha/255.0)),Contrast(c,Mix(Color.White,Back,alpha/255.0)));}
  static Color Readable(Color c,params Color[] on){for(double k=0;k<1;k+=.05){var x=Mix(c,Text,k);if(on.All(b=>Contrast(x,b)>=4.5))return x;}return Text;}
- // Kullanıcı rengi: yazı rengi parlaklığa göre seçilir, diğer tonlar zeminden türetilir.
+ // User colour: the text colour is chosen by brightness, other shades are derived from the background.
  static void Tint(Color? back,Color? accent){
   if(back!=null){
    Back=back.Value;Light=Contrast(Color.Black,Back)>=Contrast(Color.White,Back);var full=Light?Color.Black:Color.White;Text=Mix(full,Back,.06);if(Contrast(Text,Back)<7)Text=full;
@@ -92,7 +92,7 @@ static class Look {
  }
 }
 
-// Adanın arkasındaki bulanık cam. Windows'un kendi arka planını kullanır; yalnız Look.Blur açıkken oluşturulur.
+// Blurred glass behind the island. Uses Windows' own backdrop; created only while Look.Blur is on.
 class Pane:Form {
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x08000088;return cp;}}
@@ -103,11 +103,11 @@ class Pane:Form {
   var m=new Native.RECT{L=-1,T=-1,R=-1,B=-1};Native.DwmExtendFrameIntoClientArea(Handle,ref m);Native.DwmSetWindowAttribute(Handle,38,ref acrylic,4);
   IntPtr r;Native.SendMessageTimeoutW(Handle,0x86,(IntPtr)1,IntPtr.Zero,2,100,out r);
  }
- // Pencere hiç etkinleşmez; Windows'un camı "pasif" düz renge çevirmemesi için etkin sayılır.
+ // The window is never activated; it is treated as active so that Windows does not turn the glass into its "inactive" flat colour.
  protected override void WndProc(ref Message m){if(m.Msg==0x86)m.WParam=(IntPtr)1;base.WndProc(ref m);}
 }
 
-// Kalıcı çizim yüzeyi: her karede yeni bitmap ayırmadan yalnız değişen bandı Windows'a verir.
+// Persistent drawing surface: hands only the changed band to Windows, without allocating a new bitmap per frame.
 class Surface:IDisposable {
  IntPtr dc,bmp,old;public readonly Bitmap Image;public readonly Graphics G;public readonly Size Size;
  public Surface(Size s){
@@ -119,12 +119,12 @@ class Surface:IDisposable {
  public void Dispose(){G.Dispose();Image.Dispose();Native.SelectObject(dc,old);Native.DeleteObject(bmp);Native.DeleteDC(dc);}
 }
 
-// Yalnız animasyon sürerken çalışır: ilgili monitörün gerçek dikey yenilemesini bekler, kare ister.
-// Sabit FPS yoktur; boşta iş parçacığı uykudadır, hareket kapalıysa hiç oluşturulmaz.
+// Runs only during animation: waits for the monitor's real vertical refresh and requests a frame.
+// There is no fixed FPS; the thread sleeps while idle and is never created if motion is off.
 class Pacer:IDisposable {
  public const int Frame=0x8001;
- // Windows bütün ekranları ortak bir tempoda birleştirir. Hızlı ekranlarda ona uymak gecikmeyi azaltır; 60 Hz ekranda monitör temposu yeter.
- public static int Force=0; // yalnız ölçüm: 1 monitör, 2 birleştirici
+ // Windows composes all displays at a common pace. Following it reduces latency on fast displays; on a 60 Hz display the monitor's own pace is enough.
+ public static int Force=0; // measurement only: 1 monitor, 2 compositor
  readonly string device;readonly IntPtr target;Thread thread;readonly AutoResetEvent go=new AutoResetEvent(false);volatile bool run,quit;int pending;
  public long Waits;public bool Vblank;public bool Running{get{return run;}}public bool Started{get{return thread!=null;}}
  public Pacer(string d,IntPtr h){device=d;target=h;}
@@ -141,7 +141,7 @@ class Pacer:IDisposable {
    go.WaitOne();
    while(run&&!quit){
     Vblank=clock&&Native.WaitClock()||ok&&Native.WaitVblank(adapter,source);
-    if(!Vblank&&Native.DwmFlush()!=0)Thread.Sleep(15); // ekran kapalı
+    if(!Vblank&&Native.DwmFlush()!=0)Thread.Sleep(15); // display is off
     Waits++;
     if(run&&!quit&&Interlocked.CompareExchange(ref pending,1,0)==0&&!Native.PostMessageW(target,Frame,IntPtr.Zero,IntPtr.Zero))Interlocked.Exchange(ref pending,0);
    }
@@ -152,21 +152,21 @@ class Pacer:IDisposable {
  public void Dispose(){quit=true;run=false;go.Set();}
 }
 
-// Rozet kaynakları: (1) uygulamanın kendi başlığına yazdığı okunmamış sayısı, (2) Windows'un "ilgi istiyor" işareti.
-// Sayı yalnız uygulamanın kendi adıyla birlikte geçiyorsa kabul edilir; aksi hâlde uydurulmaz.
+// Badge sources: (1) the unread count an app writes in its own title, (2) Windows' "needs attention" flag.
+// A number is accepted only when it appears with the app's own name; otherwise nothing is made up.
 static class Badges {
  public const int Dot=-1;
  static readonly HashSet<IntPtr> asking=new HashSet<IntPtr>();
  public static void Flash(IntPtr h){if(h!=IntPtr.Zero&&h!=App.Active)asking.Add(h);}
  public static void Seen(IntPtr h){asking.Remove(h);}
  public static void Forget(Predicate<IntPtr> gone){asking.RemoveWhere(gone);}
- // Yalnız başlığını baştan sona kendisi üreten uygulamalar ve tam biçim. Tarayıcı sekmesi, belge ve klasör adı sayılmaz.
+ // Only apps that generate their whole title, and only the exact format. Browser tabs, document names and folder names do not count.
  public static int FromTitle(string key,string app,string title){
   if(String.IsNullOrEmpty(key)||title==null)return 0;int n;
   if(key.EndsWith("\\telegram.exe")||key.StartsWith("id:telegram"))return title.StartsWith("Telegram (")&&title.EndsWith(")")&&Number(title.Substring(10,title.Length-11),out n)?n:0;
   if(key.Contains("whatsappdesktop"))return Lead(title,"WhatsApp",false,out n)?n:0;
   if(key.EndsWith("\\discord.exe")||key.StartsWith("id:com.squirrel.discord"))return Lead(title,"Discord",true,out n)?n:0;
-  // Tarayıcıdan kurulan web uygulaması: kimliğinde "_crx_" geçer, başlık "Ad - (3) Ad" ya da "(3) Ad" olur.
+  // Web app installed from a browser: its identity contains "_crx_" and its title is "Name - (3) Name" or "(3) Name".
   if(key.Contains("_crx_")&&!String.IsNullOrEmpty(app)){if(title.StartsWith(app+" - ",StringComparison.Ordinal))title=title.Substring(app.Length+3);return Lead(title,app,false,out n)?n:0;}
   return 0;
  }

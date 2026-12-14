@@ -6,12 +6,12 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 
-// Genel kısayollar. Yalnız çıkışın varsayılanı vardır; diğerleri kullanıcı atarsa çalışır.
+// Global shortcuts. Only exit has a default; the others work if the user assigns them.
 static class Keys_ {
  public static readonly string[][] All={new[]{"exit","Exit and restore bars"},new[]{"settings","Settings"},new[]{"pomodoro","Pomodoro panel"},new[]{"clips","Clipboard history"},new[]{"notes","Quick notes"},new[]{"shelf","File shelf"},new[]{"spaces","Workspaces"},new[]{"capture","New note"},new[]{"search","Search"}};
  public static readonly HashSet<string> Busy=new HashSet<string>();
  public static string Of(string id){string v=Prefs.Get("key."+id,""),m;int a,b;return Parse(v,out a,out b,out m)?m:id=="exit"?"Ctrl+Alt+T":"";}
- // Harf, rakam ya da F tuşu ve en az Ctrl ya da Alt gerekir; tek başına harf yazmayı bozar.
+ // Requires a letter, digit or F key with at least Ctrl or Alt; a letter on its own would interfere with typing.
  public static bool Parse(string v,out int mods,out int key,out string text){
   mods=key=0;text="";var p=(v??"").Split('+');if(p.Length<2)return false;
   foreach(var x in p.Take(p.Length-1)){int m=x=="Ctrl"?2:x=="Alt"?1:x=="Shift"?4:0;if(m==0||(mods&m)!=0)return false;mods|=m;}
@@ -21,7 +21,7 @@ static class Keys_ {
  public static string Text(int mods,int key){string k=key>=0x70&&key<=0x87?"F"+(key-0x6F):key>='0'&&key<='9'||key>='A'&&key<='Z'?((char)key).ToString():"";return k==""?"":((mods&2)!=0?"Ctrl+":"")+((mods&1)!=0?"Alt+":"")+((mods&4)!=0?"Shift+":"")+k;}
 }
 
-// Ayar aktarımı. Yalnız bilinen görünüm/davranış anahtarları geçer; sabitler, sıra, notlar, pano, raf, çalışma alanları ve istatistik hiç yazılmaz.
+// Settings transfer. Only known appearance and behaviour keys are included; pins, order, notes, clipboard, shelf, workspaces and statistics are never written.
 static class Transfer {
  const string Head="isles-export 1";
  static readonly string[] exact={"islands","icon","corner","speed","opacity","glass.force","color.back","color.accent","color.use","design","tools","clip.max","edge","size"},starts={"show.","ind.","pomo.","key.","edge@","size@"};
@@ -30,7 +30,7 @@ static class Transfer {
   var o=new List<string>{Head,"monitorOnly\t"+(s.MonitorOnly?"1":"0"),"theme\t"+s.Theme,"glass\t"+s.Glass,"blur\t"+(s.Blur?"1":"0"),"motion\t"+s.Motion};
   o.AddRange(s.Opt.Where(x=>Known(x.Key)).OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>"opt\t"+x.Key+"\t"+x.Value));return String.Join("\r\n",o)+"\r\n";
  }
- // Geçersiz dosyada hiçbir şey değişmez. Kendi sabitleriniz, sıranız ve pano açık/kapalı seçiminiz korunur.
+ // An invalid file changes nothing. Your own pins, order and clipboard on/off choice are kept.
  public static Settings Import(string text,Settings own){
   if(text==null||text.Length>200000)return null;var l=text.Replace("\r\n","\n").Split('\n');if(l[0].TrimStart('﻿')!=Head)return null;
   var s=Settings.Parse(l.Skip(1).Where(x=>x.StartsWith("monitorOnly\t")||x.StartsWith("theme\t")||x.StartsWith("glass\t")||x.StartsWith("blur\t")||x.StartsWith("motion\t")||x.StartsWith("opt\t")));
@@ -39,7 +39,7 @@ static class Transfer {
  }
 }
 
-// Temanın küçük ama gerçek oranlı resmi: adalar, not yerleşimi ve sayaç. Renkler o temanın kendi renkleridir.
+// Small picture of the theme in true proportions: islands, note layout and timer. The colours are the theme's own.
 class ThemeCard:Btn {
  public Pal Look_;
  public ThemeCard(){AccessibleRole=AccessibleRole.RadioButton;}
@@ -47,7 +47,7 @@ class ThemeCard:Btn {
   var g=e.Graphics;g.Clear(Ui.Under(this));Ui.Smooth(g);float foot=28*K;var r=new RectangleF(3*K,3*K,Width-6*K,Height-foot-3*K);var p=Look_;
   using(var path=IsleDock.Round(r,20*K))using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(r,p.Light?Color.FromArgb(176,208,238):p.Id=="orbit"?Color.FromArgb(56,78,120):Color.FromArgb(62,84,160),p.Light?Color.FromArgb(246,224,200):p.Id=="orbit"?Color.FromArgb(214,140,110):Color.FromArgb(150,110,180),60f)){g.FillPath(b,path);}
   float u=r.Width/140f,v=r.Height/92f;Func<float,float,float,float,RectangleF> q=(x,y,w,h)=>new RectangleF(r.X+x*u,r.Y+y*v,w*u,h*v);Action<float,float,float,float,float,Color> box=(x,y,w,h,c,col)=>Ui.Fill(g,q(x,y,w,h),c*u,col);
-  // Üç ada
+  // Three islands
   box(127,8,9,18,3.5f,p.Back);box(127,29,9,34,3.5f,p.Back);box(127,66,9,18,3.5f,p.Back);using(var m=new Pen(p.Mint,1.2f*u))g.DrawEllipse(m,r.X+129*u,r.Y+11*v,5*u,5*u);for(int i=0;i<4;i++)box(129.5f,33+i*7,4,4,1,i==3?p.Accent:p.Mark);box(129.5f,70,4,1.5f,.7f,p.Text);box(129.5f,77,4,1.5f,.7f,p.Sub);
   if(p.Id=="midnight"){
    box(6,18,78,58,5,p.Back);box(6,28,78,.7f,.3f,p.Edge);box(11,22,20,2.6f,1,p.Text);box(31,28,.7f,48,.3f,p.Edge);box(8.5f,32,20,8,2,p.Active);for(int i=0;i<3;i++)box(12,35+i*10,13,2,1,i==0?p.Text:p.Sub);
@@ -75,7 +75,7 @@ class Swatch:Btn{
 class SettingsSheet:Sheet {
  public const int Appearance=0,Islands=1,Displays=2,Timer_=3,Shortcuts=4,General=5;static bool Side_{get{return Look.Design=="midnight";}}
  static int tab;static Settings undo;static string pick="";readonly Timer later=new Timer{Interval=200};bool loading;readonly Rows nav;readonly Tabs tabs;int X{get{return Pad;}}int CW{get{return (Side_?W-Rail:W)-2*Pad;}}
- // Dar ekranda soldaki menü yalnız simgelere iner; ad ipucunda görünür.
+ // On a narrow screen the left menu shrinks to icons; names appear in tooltips.
  int Rail{get{return W<640?64:180;}}
  static readonly string[] names={"Appearance","Islands","Displays","Focus timer","Shortcuts","General"},short_={"Look","Islands","Displays","Timer","Keys","General"},marks={Glyph.Palette,Glyph.Islands,Glyph.Display,Glyph.Clock,Glyph.Keyboard,Glyph.Settings};
  public static void Page_(int n){tab=n;}
@@ -152,7 +152,7 @@ class SettingsSheet:Sheet {
   Title("Shape and motion");Number("Icon size","icon",Prefs.IconSize,18,36,1);Number("Corner roundness","corner",Prefs.Corner,1,44,1);
   var mo=new[]{"auto","on","off"};Combo("Animations",new[]{"Use Windows setting","On","Off"},Array.IndexOf(mo,s.Motion),i=>Change(()=>s.Motion=mo[i]));Number("Animation speed, %","speed",(int)Math.Round(Prefs.Speed*100),25,400,25);Defaults("glass.force","opacity","icon","corner","speed");
  }
- // Yalnız bu bölümün seçeneklerini varsayılana döndürür.
+ // Resets only this section's options to their defaults.
  void Defaults(params string[] keys){Y+=P(4);Row(X,CW,Confirm("Reset this page","Reset this page now?",()=>{foreach(var k in keys)Model.Set.Opt.Remove(k);if(tab==Appearance){Model.Set.Glass=Model.Set.Motion="auto";Model.Set.Blur=true;}if(tab==Islands)Model.Set.MonitorOnly=false;Model.Save();App.ApplySettings();BeginInvoke(new Action(()=>{if(!IsDisposed)Build();}));},Glyph.Reset));}
  void IslandPage(Settings s){
   Section("Order and visibility",X,CW);var order=Prefs.Order;var label=new Dictionary<string,string>{{"focus","Focus (Pomodoro, tools)"},{"apps","Start and apps"},{"system","System and clock"}};

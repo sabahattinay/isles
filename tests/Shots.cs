@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-// Gerçek Isles.exe'nin ekran görüntüleri: örnek veri, kendi zemin penceresi. IslesTests.exe shots <Isles.exe> <çıktı klasörü>
+// Screenshots of the real Isles.exe: sample data and its own backdrop window. IslesTests.exe shots <Isles.exe> <output folder>
 static partial class Tests {
  class Backdrop:Form{
   public int Look_;protected override bool ShowWithoutActivation{get{return true;}}
@@ -29,7 +29,7 @@ static partial class Tests {
   var mins=new[]{75,50,100,25,125,50,75};File.WriteAllText(Env.FileIn("stats.txt"),String.Join("\n",mins.Select((m,i)=>DateTime.Today.AddDays(i-6).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+"\t"+m*60+"\t"+m/25)));
   var mon=Native.Monitors().Find(m=>m.Bounds.Width==1920&&m.Dpi==96)??Native.Monitors()[0];int wide=Math.Min(1000,mon.Bounds.Width-60);var area=new Rectangle(mon.Bounds.Right-50-wide,mon.Bounds.Top,wide,mon.Bounds.Height);
   var back=new Backdrop(area);back.Show();var d1=new Doc(0,new Rectangle(area.Left+30,area.Top+60,420,280));d1.Show();var d2=new Doc(1,new Rectangle(area.Left+60,area.Bottom-380,420,280));d2.Show();Pump(300);
-  // Yalnız panellerin durduğu bölge alınır; örnek belge pencereleri canlı önizlemede görünür.
+  // Only the area containing the panels is captured; sample document windows appear in the live preview.
   for(int t=0;t<3;t++){
    string id=Pal.All[t].Id,dir=Path.Combine(to,id);Directory.CreateDirectory(dir);foreach(var f in Directory.GetFiles(dir,"*.png"))File.Delete(f);back.Look_=t;back.Invalidate();
    var p=Run(isles,"preview 90 "+id+" effects");Func<Process,IntPtr> dock=q=>DocksOf(q).FirstOrDefault(h=>area.Contains(Native.Frame(h)));if(!Wait(()=>ControlOf(p)!=IntPtr.Zero&&dock(p)!=IntPtr.Zero,8000)){Console.WriteLine("did not start "+id);Kill(p);continue;}Pump(1200);
@@ -40,7 +40,7 @@ static partial class Tests {
   }
   d1.Close();d2.Close();back.Close();return 0;
  }
- // Isles'ın o anda görünen pencerelerini kapsayan en küçük alan.
+ // The smallest area covering the Isles windows visible at that moment.
  static void Grab(Process p,Rectangle area,string file,Rectangle dock){
   Pump(60);var r=Rectangle.Empty;Native.EnumWindows((h,x)=>{if(Native.Pid(h)!=p.Id||!Native.IsWindowVisible(h))return true;var f=Native.Frame(h);f.Intersect(area);if(f.Width<60||f.Height<40||f.Height>area.Height*0.95)return true;r=r.IsEmpty?f:Rectangle.Union(r,f);return true;},IntPtr.Zero);
   if(r.IsEmpty)r=new Rectangle(dock.Left-110,dock.Top,dock.Width+110,dock.Height);else{r=Rectangle.Union(Rectangle.Inflate(r,14,14),new Rectangle(dock.Left,r.Top,dock.Width,r.Height));}r.Intersect(area);

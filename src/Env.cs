@@ -6,11 +6,11 @@ using System.Linq;
 using System.Text;
 using Microsoft.Win32;
 
-// Yerel dosyalar ve günlük; ortak kısım Bars içindedir.
+// Local files and the log; the shared part is in Bars.
 static class Env {
  public static string Test{get{return Bars.Test;}}
  public static string Data{get{return Bars.Data;}set{Bars.Data=value;}}
- // Önizleme: ayarları okur, hiçbir kalıcı ayara yazmaz, günlüğü ayrıdır.
+ // Preview: reads settings, writes no persistent setting, and uses a separate log.
  public static bool ReadOnly{get{return Bars.ReadOnly;}set{Bars.ReadOnly=value;}}
  public static string Name(string s){return Bars.Name(s);}
  public static string FileIn(string n){return Bars.FileIn(n);}
@@ -53,7 +53,7 @@ class Settings {
    }
   return s;
  }
- // Yalnız kapalı ve sabitlenmemiş geçmiş budanır; açık uygulamalar sınırı aşsa da sırasını korur.
+ // Only closed and unpinned history is pruned; open apps keep their order even above the limit.
  public void Prune(ICollection<string> open){
   int extra=Order.Count-200;if(extra<=0)return;
   var keep=new HashSet<string>(open);foreach(var p in Pins)keep.Add(p.Key);
@@ -72,11 +72,11 @@ class Settings {
  }
 }
 
-// Windows ile başlatma: yalnız kullanıcının kendi Run anahtarı, yalnız menüden seçilince yazılır.
+// Start with Windows: only the user's own Run key, written only when chosen from the menu.
 static class Startup {
  const string Run="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
  static string Command{get{return "\""+System.Windows.Forms.Application.ExecutablePath+"\"";}}
- // Testler gerçek kayıt yerine bunları değiştirir.
+ // Tests replace these instead of using the real registry entry.
  public static Func<string> Read=()=>{try{using(var k=Registry.CurrentUser.OpenSubKey(Run))return k==null?null:k.GetValue("Isles") as string;}catch{return null;}};
  public static Action<string> Write=v=>{using(var k=Registry.CurrentUser.CreateSubKey(Run)){if(v!=null)k.SetValue("Isles",v);else k.DeleteValue("Isles",false);}};
  public static bool Enabled{

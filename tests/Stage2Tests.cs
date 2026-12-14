@@ -7,13 +7,13 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
-// 0.2.0: Codex bulguları (F1-F3) ve görünüm/akıcılık (V1-V4).
+// 0.2.0: Codex findings (F1-F3) and appearance/smoothness (V1-V4).
 static partial class Tests {
  static Dictionary<string,string> Snapshot(){return Directory.GetFiles(Env.Data).Where(f=>!f.EndsWith("preview.log")).ToDictionary(f=>f,f=>Convert.ToBase64String(File.ReadAllBytes(f)));}
  static bool Same(Dictionary<string,string> a,Dictionary<string,string> b){return a.Count==b.Count&&a.All(x=>b.ContainsKey(x.Key)&&b[x.Key]==x.Value);}
  static void FindingTests(){
   string f=Env.FileIn("settings.txt");ClearModel();
-  // 1. Önizleme yalıtımı
+  // 1. Preview isolation
   var s=new Settings{MonitorOnly=true};s.Pins.Add(new Pin{Key="exe:keep",Name="Keep",Path="C:\\none\\keep.exe"});s.Order.Add("exe:keep");s.Save(f);
   var snap=Snapshot();var p=Run(isles,"preview 6");Pump(1500);var w=Run(Self,"windows 1 normal -4300 1200 300 200");Pump(3000);
   bool same=Same(snap,Snapshot());p.WaitForExit(9000);Ok("F1","preview: new app opens, no settings file changes",same&&Same(snap,Snapshot()));Kill(w);
@@ -24,7 +24,7 @@ static partial class Tests {
   snap=Snapshot();Env.ReadOnly=true;Model.Load();Model.Scan();App.SetMode(false);Model.Set.Order.Reverse();Model.TogglePin(Model.Items[0]);App.SetLook(x=>x.Theme="light");bool blocked=false;try{Startup.Enabled=true;}catch(InvalidOperationException){blocked=true;}
   Ok("F1","preview: pin, order, display, theme, startup are never written",Same(snap,Snapshot())&&blocked&&!Startup.Enabled);Env.ReadOnly=false;
 
-  // 2. Sıra geçmişi sınırı
+  // 2. Order history limit
   ClearModel();IntPtr A=new IntPtr(1);Model.Merge(new[]{Fake("open-old",1,A)});
   for(int i=0;i<260;i++)Model.Merge(new[]{Fake("open-old",1,A),Fake("once"+i,1,A)});
   Ok("F2","260 other apps later the open app keeps its place",Model.Set.Order[0]=="open-old"&&Model.Set.Order.Count==200,"order="+Model.Set.Order.Count);
@@ -33,7 +33,7 @@ static partial class Tests {
   bool all=Model.Set.Order.Count==231;Model.Move("o229","o0");Ok("F2","230 open apps exceed the limit, none lost, reorder works",all&&Model.Items.FindIndex(i=>i.Key=="o229")<Model.Items.FindIndex(i=>i.Key=="o0"));
   Model.Merge(new[]{Fake("o5",1,A),Fake("new",1,A)});Ok("F2","closed history is trimmed, pin and open stay",Model.Set.Order.Count==200&&new[]{"pin","o5","new"}.All(Model.Set.Order.Contains));
 
-  // 3. Geri dönüş yalnız kayıtlı çubukları açar
+  // 3. Recovery shows only recorded taskbars
   Kill(bars);bars=StartBars(3,3);foreach(var x in Directory.GetFiles(Env.Data,"taskbars.*"))File.Delete(x);
   var r=Run(isles,"restore");r.WaitForExit(12000);Ok("F3","3 bars hidden by others, no record: restore opens none",Vis()==0&&r.ExitCode==Guard.NothingRecorded,"visible="+Bars.Count()+" exit="+r.ExitCode);
   r=Run(isles,"show-all-taskbars");r.WaitForExit(9000);Ok("F3","explicit show-all opens every bar",Wait(()=>Vis()==3)&&r.ExitCode==0);
@@ -92,7 +92,7 @@ static partial class Tests {
   Ok("V2","opening app: island grows smoothly",first==0&&mn<1&&mono&&d.SlotSize("e")==1);
   Model.Merge(new[]{Fake("b",1,A.H),Fake("c",1,A.H),Fake("d",1,A.H),Fake("e",1,A.H)});d.UpdateDock();bool ghost=d.SlotSize("a")>0;string hit=null;for(int y=d.Middle.Top-30;y<d.Middle.Bottom+30;y++)if(d.ItemAt(new Point(d.Left+5,d.Top+y))=="a")hit="a";
   Ok("V2","closing app shrinks in place and is not clickable",ghost&&hit==null&&Wait(()=>!d.Animating)&&d.ShownCount==4&&d.SlotSize("a")==0);
-  // Basma ile bırakma arasında ada büyürse yanlış uygulama açılmaz: simge kimliği esas alınır.
+  // If the island grows between press and release, the wrong app does not open: the icon's identity is what counts.
   var target=Model.Items.Find(i=>i.Key=="c");target.Wins.Clear();target.Name="Pressed";d.UpdateDock();int yc=d.IconCenter("c")-d.Top;SendMessageW(d.Handle,0x201,(IntPtr)1,LP(20,yc));
   var more=new[]{"b","c","d","e","f","g"}.Select(k=>Fake(k,k=="c"?0:1,A.H)).ToList();more[1].Name="Pressed";Model.Merge(more);d.UpdateDock();Notice.LastTitle="";SendMessageW(d.Handle,0x202,IntPtr.Zero,LP(20,yc));
   Ok("V2","island resizes between press and release: pressed app is used",Notice.LastTitle=="Pressed could not be opened",Notice.LastTitle);Wait(()=>!d.Animating);
@@ -101,12 +101,12 @@ static partial class Tests {
   SendMessageW(d.Handle,0x201,(IntPtr)1,LP(20,yb));SendMessageW(d.Handle,0x200,(IntPtr)1,LP(20,yb+20));SendMessageW(d.Handle,0x200,(IntPtr)1,LP(20,ye));SendMessageW(d.Handle,0x202,IntPtr.Zero,LP(20,ye));
   Ok("V2","dragging works with animations on",Model.Items.Select(i=>i.Key).SequenceEqual(new[]{"c","d","e","b"}),String.Join(",",Model.Items.Select(i=>i.Key)));
   App.SyncFullScreen(new HashSet<IntPtr>{A.H});bool gone=!d.Visible&&!d.Animating;App.SyncFullScreen(new HashSet<IntPtr>());bool back=d.Visible;Wait(()=>!d.Animating);Ok("V4","return from full screen fades in and settles",gone&&back&&!d.Animating);
-  // Rozet çizimi
+  // Badge drawing
   d.SetHover(null);var chat=new[]{Fake("a",1,A.H),Fake("b",1,A.H),Fake("c",1,A.H)};chat[0].Name="Discord";chat[0].Key="exe:c:\\x\\discord.exe";chat[0].Wins[0].Title="(5) Discord";Badges.Flash(chat[1].Wins[0].H);Model.Merge(chat);d.UpdateDock();Wait(()=>!d.Animating);
   Func<Bitmap,string,int> red=(b,k)=>{int n=0,cy=d.IconCenter(k)-d.Top;for(int y=cy-22;y<cy;y++)for(int x=20;x<46;x++){var c=b.GetPixel(x,y);if(c.A>200&&c.R>170&&c.G<70&&c.B<90)n++;}return n;};
   using(var b=d.Draw())Ok("V3","number badge, attention dot, and none",red(b,"exe:c:\\x\\discord.exe")>60&&red(b,"b")>30&&red(b,"b")<red(b,"exe:c:\\x\\discord.exe")&&red(b,"c")==0,red(b,"exe:c:\\x\\discord.exe")+"/"+red(b,"b")+"/"+red(b,"c")+" px");
   IsleDock.OnFrame=null;
-  // Temalar ve ölçekler: tek görüntüde yan yana
+  // Themes and scales: side by side in one image
   var shots=new List<Bitmap>();foreach(var th in new[]{"dark","light"})foreach(var gl in new[]{"solid","clear"}){Mode("off",gl,th);bool tr=Look.SysTransparency;Look.SysTransparency=true;Look.Apply(Model.Set,false,false);using(var b=d.Draw())shots.Add(b.Clone(new Rectangle(0,d.Middle.Top-6,b.Width,d.Middle.Height+12),b.PixelFormat));Look.SysTransparency=tr;}
   Ok("V1","four looks differ",shots.Select(Pixels).Distinct().Count()==4);Mode("off","solid","dark");
   foreach(int dpi in new[]{96,120,144,192}){
@@ -115,13 +115,13 @@ static partial class Tests {
    using(var b=d.Draw())shots.Add(b.Clone(new Rectangle(0,d.Middle.Top-6,b.Width,d.Middle.Height+12),b.PixelFormat));}
   int W=shots.Sum(x=>x.Width+24)+24,H=shots.Max(x=>x.Height)+40;using(var sheet=new Bitmap(W,H)){using(var g=Graphics.FromImage(sheet)){g.Clear(Color.FromArgb(110,150,170));using(var br=new SolidBrush(Color.FromArgb(225,200,150)))for(int y=0;y<H;y+=40)g.FillRectangle(br,0,y,W,20);int x=24;foreach(var b in shots){g.DrawImage(b,x,20,b.Width,b.Height);x+=b.Width+24;}}sheet.Save(Path.Combine(Path.GetDirectoryName(Self),"looks.png"));}
   foreach(var b in shots)b.Dispose();
-  // Bulanık cam katmanı: sistemde saydamlık açıkmış gibi; yalnız yer, hareket ve temizlik denenir, bulanıklığın kendisi değil.
+  // Blurred glass layer: as if transparency were on in the system; only placement, motion and cleanup are tested, not the blur itself.
   App.SyncMonitors(new List<Mon>{real[0]});d=App.Docks[0];d.UpdateDock();Model.Set.Glass="medium";Model.Set.Motion="on";Look.SysTransparency=true;Look.SysAnimations=true;Look.Apply(Model.Set,false,false);
   if(Look.Blur){d.LookChanged();Wait(()=>!d.Animating);Pump(100);Func<bool> under=()=>{var z=d.PaneBounds;var mid2=d.Middle;mid2.Offset(d.Location);return z.Count==3&&mid2.Contains(z[1])&&mid2.Height-z[1].Height<=6&&z.All(q=>d.Bounds.Contains(q));};bool b1=under();
    Model.Merge(new[]{"a","b","c","x","y"}.Select(k=>Fake(k,1,A.H)));d.UpdateDock();Wait(()=>!d.Animating);bool b2=under();d.Vanish();bool off=d.PaneBounds.Count==0;d.Appear();Wait(()=>!d.Animating);bool b3=under();
    Model.Set.Glass="solid";Look.Apply(Model.Set,false,false);d.LookChanged();Ok("V1","blur layer follows the islands, hides and is removed",b1&&b2&&off&&b3&&d.PaneBounds.Count==0,b1+" "+b2+" "+off+" "+b3);}
   else Console.WriteLine("SKIP V1 blur layer: this Windows version has no system blur");
-  // Gerçek "ilgi istiyor" işareti Windows'tan gelir
+  // The real "needs attention" flag comes from Windows
   ClearModel();App.SyncMonitors(new List<Mon>{real[0]});d=App.Docks[0];using(var c=new Control_()){
    var p=Run(Self,"windows 2 flash "+(A.Bounds.Left+100)+" "+(A.Bounds.Top+100)+" 300 200");Func<AppItem> mine=()=>{Model.Scan();return Model.Items.Find(x=>x.Wins.Any(q=>Native.Pid(q.H)==p.Id));};Func<int> badge=()=>{var i=mine();return i==null?0:Badges.For(i,i.Wins);};
    bool got=Wait(()=>badge()==Badges.Dot,5000);var it=mine();if(it!=null)foreach(var q in it.Wins)Badges.Seen(q.H);

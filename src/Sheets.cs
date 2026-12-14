@@ -5,18 +5,18 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
-// Adanın yanında açılan, klavye kullanılabilen panel. Aynı anda tek panel; kapanınca tümüyle bırakılır.
-// Başlık sabittir, içerik küçük ekranda kayar. Ölçüler %100 ölçek birimiyledir, P() ile bir kez çarpılır.
+// Panel that opens next to the island and accepts keyboard input. One panel at a time; released completely when closed.
+// The header is fixed and the content scrolls on small screens. Sizes are in units at 100% scale and multiplied once with P().
 class Sheet:Form {
  public static Sheet Current;public static bool Quiet;public string Kind="";
  public IsleDock Home{get;private set;}protected readonly float K;protected bool KeepOpen=false;protected readonly int W;
- protected readonly Font Body,Bold,Small,Glyphs;protected const int Head=60,Pad=20;protected int InL,InT; /* sabit menü için içeriğin soldan ve üstten payı */protected readonly Flat_ Page;
+ protected readonly Font Body,Bold,Small,Glyphs;protected const int Head=60,Pad=20;protected int InL,InT; /* left and top inset of the content, for a fixed menu */protected readonly Flat_ Page;
  readonly Flat_ clip;readonly Bar bar;readonly Tip tip;readonly Skin skin;readonly string title,icon;int y,headLeft;
  readonly List<Font> fonts=new List<Font>();
  protected int P(float v){return (int)Math.Round(v*K);}
  protected Font F(string name,float px,bool bold=false){var f=Faces.Make(name,px*K,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);fonts.Add(f);return f;}
  protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x80;return cp;}}
- protected override bool ShowWithoutActivation{get{return Env.Test!=""||Quiet;}} // testte ve tema yenilenirken kullanıcının odağı alınmaz
+ protected override bool ShowWithoutActivation{get{return Env.Test!=""||Quiet;}} // in tests and while the theme is refreshed, the user's focus is not taken
  protected Sheet(IsleDock d,string title,int w,string icon=""){
   Home=d;W=w;K=Math.Max(1,d.Monitor.Dpi/96f);this.title=title;this.icon=Look.Design=="midnight"?"":icon;Text="Isles "+title;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;KeyPreview=true;DoubleBuffered=true;
   BackColor=Look.Back;ForeColor=Look.Text;Body=F(Faces.Body,14);Bold=F(Faces.Strong,14);Small=F(Faces.Body,13);Glyphs=F(Faces.Icon,15);Font=Body;tip=new Tip(K);skin=new Skin(this,K,18,true);
@@ -25,9 +25,9 @@ class Sheet:Form {
   bar.State=()=>new[]{-Page.Top,clip.Height,Page.Height};bar.Go=ScrollTo;MouseWheel+=Wheel;Page.MouseWheel+=Wheel;clip.MouseWheel+=Wheel;
   HeadBtn(Glyph.Close,"Close",Close);
  }
- // Küçük ekranda ya da yüksek ölçekte geniş panel, adanın yanında kalan yere göre daralır.
+ // On a small screen or at high scale, a wide panel narrows to the space left next to the island.
  protected static int Fit(IsleDock d,int w){float k=Math.Max(1,d.Monitor.Dpi/96f);bool v=d.Side==Edge.Right||d.Side==Edge.Left;return Math.Min(w,(int)((d.Monitor.Bounds.Width-(v?d.Width:0)-36*d.S)/k));}
- // ---- Yerleşim yardımcıları ----
+ // ---- Layout helpers ----
  protected int Y{get{return y;}set{y=value;}}
  protected T Put<T>(T c,float x,float yy,float w,float h,Control to=null) where T:Control{c.SetBounds(P(x),P(yy),P(w),P(h));(to??Page).Controls.Add(c);c.Enter+=Reveal;return c;}
  protected T Add<T>(T c,float x,float w,float h,int gap=8) where T:Control{Put(c,x,0,w,h);c.Top=y;y+=P(h+gap);return c;}
@@ -36,32 +36,32 @@ class Sheet:Form {
   var b=new Btn{Style_=kind,Glyph_=glyph,Text=text,AccessibleName=text,K=K,Icons=Glyphs,Small=Small,Font=kind==Shape.Tile?Bold:Body};if(kind==Shape.Icon||kind==Shape.Round||kind==Shape.RoundMain)Hint_(b,text);b.Click+=(s,e)=>a();return b;
  }
  protected Btn Flat(string t,Action a,string glyph=""){return Make(Shape.Quiet,glyph,t,a);}
- // Başlıktaki düğmeler sağdan sola dizilir.
+ // Header buttons are placed from right to left.
  protected Btn HeadBtn(string glyph,string name,Action a,bool strong=false){
   var b=Make(strong?Shape.Main:Shape.Icon,glyph,name,a);int s=strong?36:34;headLeft-=s;b.SetBounds(P(headLeft),P((Head-s)/2f),P(s),P(s));headLeft-=strong?8:4;b.Enter+=Reveal;Controls.Add(b);if(strong){b.IconOnly=true;Hint_(b,name);}return b;
  }
- // Geri alınamayan işlem: ilk tık sorar, ikinci tık yapar.
+ // Irreversible action: the first click asks, the second click does it.
  protected Btn Confirm(string t,string ask,Action a,string glyph=""){Btn b=null;b=Flat(t,()=>{if(b.Text!=ask){b.Text=b.AccessibleName=ask;return;}b.Text=b.AccessibleName=t;a();},glyph);b.LostFocus+=(s,e)=>b.Text=b.AccessibleName=t;return b;}
  protected void Row(params Btn[] b){Row(Pad,W-2*Pad,b);}
  protected void Row(int x,int w,params Btn[] b){int n=b.Length;float bw=(w-(n-1)*8)/(float)n;for(int i=0;i<n;i++){Put(b[i],x+i*(bw+8),0,bw,36);b[i].Top=y;}y+=P(44);}
  protected Label Line(string t,bool sub=false,int x=Pad,int w=0,int h=20,int gap=4){return Add(new Words{Text=t,AutoSize=false,UseMnemonic=false,ForeColor=sub?Look.Sub:Look.Text,Font=sub?Small:Body,TextAlign=ContentAlignment.MiddleLeft,Padding=Padding.Empty,AutoEllipsis=h<=24},x-3,(w==0?W-x-Pad:w)+6,h,gap);}
  protected Label Section(string t,int x=Pad,int w=0){var l=Line(t,false,x,w,22,6);l.Font=Bold;return l;}
  protected void Finish(){Finish(0);}
- // want: istenen toplam yükseklik (%100 birim); 0 ise içerik kadar.
+ // want: requested total height (in 100% units); 0 means as tall as the content.
  protected void Finish(int want){
   int content=y+P(12),room=Home.Monitor.Bounds.Height-P(24),head=P(Head+InT),l=P(InL),h=Math.Min(want>0?P(want):head+content,room),e=P(2);
   clip.SetBounds(l+e,head,P(W)-l-2*e,h-head-2*e);Page.SetBounds(-e,Math.Min(0,Page.Top),P(W)-l,want==0&&h==head+content?clip.Height:Math.Max(content,clip.Height));
   bar.SetBounds(P(W-13),head+P(4),P(8),Math.Max(P(20),h-head-P(20)));ScrollTo(-Page.Top);bar.Sync();PlaceNow(new Size(P(W),h));
  }
- // Sabit yükseklikli panellerde içeriğe kalan yer; küçük ekranda en az min.
+ // Space left for content in fixed-height panels; at least min on a small screen.
  protected int Room(int want,int min){return Math.Max(min,Math.Min(want,(int)((Home.Monitor.Bounds.Height-P(24))/K)))-Head;}
  protected void ScrollTo(int to){Page.Top=-Math.Max(0,Math.Min(to,Page.Height-clip.Height));bar.Sync();}
  protected int Scrolled{get{return -Page.Top;}}
  void Wheel(object s,MouseEventArgs e){if(Page.Height<=clip.Height)return;ScrollTo(-Page.Top-Math.Sign(e.Delta)*P(60));}
- // Klavyeyle gezilen öğe görünür alana kaydırılır.
+ // The item reached by keyboard is scrolled into view.
  void Reveal(object s,EventArgs e){var c=(Control)s;if(Page.Height<=clip.Height||!Page.Contains(c))return;var r=Page.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));if(r.Top+Page.Top<0)ScrollTo(r.Top-P(8));else if(r.Bottom+Page.Top>clip.Height)ScrollTo(r.Bottom-clip.Height+P(8));}
  public bool Scrolls{get{return Page.Height>clip.Height;}}public Rectangle View{get{return clip.Bounds;}}
- // ---- Yer ve açılış ----
+ // ---- Placement and opening ----
  public int Along=IsleDock.None;Size size;
  void PlaceNow(Size z){size=z;PlaceNow();}
  public void PlaceNow(){if(size.IsEmpty)size=Size;skin.Place(Popup.Near(size,Home,Along!=IsleDock.None?Along:Home.Side==Edge.Right||Home.Side==Edge.Left?Home.Top+Home.Height/2:Home.Left+Home.Width/2));}
@@ -97,7 +97,7 @@ class Sheet:Form {
  }
  public static void CloseAll(){if(Current!=null){var c=Current;Current=null;c.Close();c.Dispose();App.UpdateAll();}}
  protected override void OnFormClosed(FormClosedEventArgs e){if(Current==this)Current=null;base.OnFormClosed(e);App.UpdateAll();}
- // ---- Tema değişince panel aynı yerde yeni görünümle yeniden kurulur ----
+ // ---- When the theme changes, the panel is rebuilt in the same place with the new look ----
  public virtual object Keep(){return null;}
  public virtual void Restore(object o){}
  public static void Rebuild(){

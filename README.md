@@ -1,6 +1,6 @@
 # Isles
 
-A taskbar replacement for Windows, made of small floating islands at the edge of the screen. The interface is in English; code comments are in Turkish.
+A taskbar replacement for Windows, made of small floating islands at the edge of the screen.
 
 ## Features
 

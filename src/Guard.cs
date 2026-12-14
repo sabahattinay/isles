@@ -2,10 +2,10 @@ using System;
 using System.Linq;
 using System.Threading;
 
-// Geri dönüş komutları. Gözetici döngüsü ayrı programdadır: src/guard/GuardMain.cs
+// Recovery commands. The guard loop is in a separate program: src/guard/GuardMain.cs
 static class Guard {
- // Restore.cmd: yalnız Isles'ın gizlediği kayıtlı çubukları açar.
- // all (Show-All-Taskbars.cmd): kullanıcının bilinçli seçimi, kim gizlemiş olursa olsun hepsini açar.
+ // Restore.cmd: shows only the recorded taskbars that Isles hid.
+ // all (Show-All-Taskbars.cmd): the user's deliberate choice; shows every taskbar, whoever hid it.
  public const int NothingRecorded=6;
  public static int Emergency(bool all){
   EventWaitHandle ev;

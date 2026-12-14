@@ -7,13 +7,13 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// Bütün panellerin ortak görsel parçaları. Renkler Look'tan, ölçüler panelin ekran ölçeğinden gelir.
+// Visual parts shared by all panels. Colours come from Look, sizes from the panel's display scale.
 static class Glyph {
  public const string Add="",Close="",More="",Delete="",Undo="",Check="",Down="",Up="",Right="",Left="",Search="",Page="",Pin="",Unpin="",Play="\uF5B0",Pause="\uF8AE",Reset="",Skip="",
   Clock="",Note="",Settings="",Calendar="",Bell="",Wifi="",Wired="",Bluetooth="",Volume="",Mute="",Output="",Copy="",Clipboard="",Folder="",Open="",Shelf="",Spaces="",Tasks="",Bullets="",
   Palette="",Islands="",Display="",Keyboard="",Save="",Power="",Quick="",Window="",Exit="\uE7E8",Image="";
 }
-// Yazı tipi adları. Yüklü değilse sıradaki yerel yazı tipine geçer; hiçbir şey indirilmez.
+// Font names. If one is not installed, the next local font is used; nothing is downloaded.
 static class Faces {
  [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern int AddFontResourceExW(string path,uint flags,IntPtr reserved);
  static readonly System.Drawing.Text.PrivateFontCollection local=new System.Drawing.Text.PrivateFontCollection();
@@ -44,7 +44,7 @@ static class Faces {
  public static string Strong{get{return Pick("Segoe UI Variable Text Semibold","Segoe UI Semibold");}}
  public static string Display{get{return family;}}
  public static string Icon{get{return Pick("Segoe Fluent Icons","Segoe MDL2 Assets");}}
- // Not başlığı ve sayaç rakamları temaya göre değişir.
+ // The note title and timer digits vary by theme.
  public static string NoteTitle{get{return Display;}}
  public static string Digits{get{return Look.Design=="orbit"?Pick("Bahnschrift SemiBold","Segoe UI Semibold"):Display;}}
 }
@@ -54,13 +54,13 @@ static class Ui {
  public static void Fill(Graphics g,RectangleF r,float radius,Color c){if(r.Width<=0||r.Height<=0)return;using(var b=new SolidBrush(c))using(var p=IsleDock.Round(r,radius*2))g.FillPath(b,p);}
  public static void Outline(Graphics g,RectangleF r,float radius,Color c,float w){r.Inflate(-w/2,-w/2);if(r.Width<=0||r.Height<=0)return;using(var q=new Pen(c,w))using(var p=IsleDock.Round(r,radius*2))g.DrawPath(q,p);}
  public const TextFormatFlags One=TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter;
- // Ölçüde üç nokta bayrağı yoktur; onunla Windows metni olduğundan kısa verir.
+ // No ellipsis flag when measuring; with it, Windows reports the text as shorter than it is.
  public static int Wide(Graphics g,string t,Font f){var x=TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding;return (g==null?TextRenderer.MeasureText(t,f,Size.Empty,x):TextRenderer.MeasureText(g,t,f,Size.Empty,x)).Width;}
  public static void Say(Graphics g,string t,Font f,Color c,Rectangle r,TextFormatFlags x=TextFormatFlags.Left|TextFormatFlags.NoPadding){
-  // Çizgi yumuşatma ayarı yazıyı inceltir; metin Windows'un kendi yazı yumuşatmasıyla çizilir.
+  // The shape smoothing setting thins text, so text is drawn with Windows' own font smoothing.
   var h=g.TextRenderingHint;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;TextRenderer.DrawText(g,t,f,r,c,One|x|TextFormatFlags.PreserveGraphicsTranslateTransform);g.TextRenderingHint=h;
  }
- // Boş kutunun açıklaması. Windows'un kendi ipucu koyu temada okunmayacak kadar soluktur.
+ // Description for an empty box. Windows' own hint is too faint to read in the dark theme.
  public static void Cue(TextBox b,string t){if(b.TextLength>0||t=="")return;using(var g=Graphics.FromHwnd(b.Handle))TextRenderer.DrawText(g,t,b.Font,new Rectangle(1,0,b.Width-1,b.Height),Look.Sub,b.BackColor,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);}
  static readonly StringFormat mid=new StringFormat(StringFormat.GenericTypographic){Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap|StringFormatFlags.NoClip};
  public static void Transport(Graphics g,bool pause,Color color,float x,float y,float size){
@@ -78,19 +78,19 @@ static class Ui {
  }
  public static void Icon(Graphics g,string s,Font f,Color c,RectangleF r){
   if(s==Glyph.Play||s==Glyph.Pause){Transport(g,s==Glyph.Pause,c,r.X+r.Width/2,r.Y+r.Height/2,f.Size*.8f);return;}using(var b=new SolidBrush(c))g.DrawString(s,f,b,r,mid);}
- // Her rakam aynı genişlikte hücreye çizilir; saniye değişince sayaç titremez.
+ // Each digit is drawn in a cell of the same width, so the timer does not jitter as seconds change.
  static float Cell(Graphics g,Font f){return g.MeasureString("0",f,999,StringFormat.GenericTypographic).Width;}
  public static float DigitWidth(Graphics g,string t,Font f){float w=Cell(g,f),n=0;foreach(char c in t)n+=c==':'?w*.5f:w;return n;}
  public static void Digits(Graphics g,string t,Font f,Color col,float x,float cy){
   float w=Cell(g,f),h=f.GetHeight(g);using(var b=new SolidBrush(col))foreach(char c in t){float q=c==':'?w*.5f:w;g.DrawString(c.ToString(),f,b,new RectangleF(x-w,cy-h/2-(c==':'?h*.05f:0),q+2*w,h),mid);x+=q;}
  }
  public static Color Under(Control c){return c.Parent==null?Look.Back:c.Parent.BackColor;}
- // Klavye odağı yalnız klavyeyle gezilirken görünür.
+ // Keyboard focus is visible only while navigating with the keyboard.
  public static void Focus(Graphics g,Rectangle r,float radius,float k){Outline(g,r,radius,Look.Text,2*k);}
  [DllImport("user32.dll",EntryPoint="SendMessageW")] public static extern IntPtr Send(IntPtr h,int m,IntPtr w,IntPtr l);
 }
 
-// Etiket: diğer yazılarla aynı yumuşatmayla çizilir.
+// Label: drawn with the same smoothing as other text.
 class Words:Label {
  public Words(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);UseMnemonic=false;}
  protected override void OnPaint(PaintEventArgs e){
@@ -112,7 +112,7 @@ class Btn:Button {
  protected override void OnKeyDown(KeyEventArgs e){if(e.KeyCode==Keys.Space){down=true;Invalidate();}base.OnKeyDown(e);}
  protected override void OnKeyUp(KeyEventArgs e){down=false;base.OnKeyUp(e);if(!IsDisposed)Invalidate();}
  protected override void OnPaintBackground(PaintEventArgs e){}
- // Yalnız test: fare olmadan üzerine gelme ve basılı görünümü.
+ // Tests only: hover and pressed appearance without a mouse.
  public void Pose(bool o,bool d){over=o;down=d;Invalidate();}
  bool Strong{get{return Style_==Shape.Main||Style_==Shape.RoundMain;}}
  bool Bare{get{return Style_==Shape.Icon||Style_==Shape.Row;}}
@@ -154,7 +154,7 @@ class Toggle:CheckBox {
  }
 }
 
-// Yatay sürgü: fare, oklar, Page Up/Down, Home/End.
+// Horizontal slider: mouse, arrows, Page Up/Down, Home/End.
 class Slider:Control {
  public int Min,Max=100,Step=1;public float K=1;int v;bool over;public event Action Changed;
  public Slider(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable|ControlStyles.ResizeRedraw,true);TabStop=true;AccessibleRole=AccessibleRole.Slider;Cursor=Cursors.Hand;}
@@ -182,7 +182,7 @@ class Slider:Control {
 }
 
 class Hinted:TextBox{public string Hint="";protected override void WndProc(ref Message m){base.WndProc(ref m);if(m.Msg==0xF)Ui.Cue(this,Hint);}}
-// Yuvarlak zeminli tek satırlık kutu. Asıl metin kutusu içeride kalır; ekran okuyucu onu görür.
+// Single-line box with a rounded background. The actual text box stays inside, where screen readers can see it.
 class Field:Flat_ {
  public readonly TextBox Box;public readonly float K;readonly Font icons;readonly string glyph;
  public Field(float k,Font f,string icon,Font ic,string hint){
@@ -195,14 +195,14 @@ class Field:Flat_ {
  }
 }
 
-// Ad, sürgü ve yazılabilir kesin değer tek satırda.
+// Name, slider and an editable exact value on one line.
 class Num:Flat_ {
  public readonly Slider Bar;readonly Field f;readonly Font font;public readonly int Min,Max;int v;bool own;public event Action Changed;
  public Num(float k,string name,int now,int min,int max,int step,Font body,Font icons){
   font=body;Min=min;Max=max;AccessibleName=name;v=Math.Max(min,Math.Min(max,now));Bar=new Slider{K=k,Min=min,Max=max,Step=step,AccessibleName=name};Bar.Set(v);f=new Field(k,body,"",icons,"");f.Box.AccessibleName=name+", value";f.Box.TextAlign=HorizontalAlignment.Center;f.Box.MaxLength=4;f.Box.Text=v.ToString();Controls.Add(Bar);Controls.Add(f);
   Bar.Changed+=()=>{if(!own)Value=Bar.Value;};f.Box.LostFocus+=(s,e)=>Read();f.Box.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){Read();e.SuppressKeyPress=true;}else if(e.KeyCode==Keys.Up||e.KeyCode==Keys.Down){Read();Value=v+(e.KeyCode==Keys.Up?step:-step);e.SuppressKeyPress=true;}};
  }
- // Geçersiz yazı eski değere döner, sınır dışı değer sınıra çekilir.
+ // Invalid text reverts to the old value; out-of-range values are moved to the limit.
  void Read(){int n;if(int.TryParse(f.Box.Text.Trim(),out n))Value=n;f.Box.Text=v.ToString();}
  public string Typed{get{return f.Box.Text;}set{f.Box.Text=value;Read();}}
  public int Value{get{return v;}set{int n=Math.Max(Min,Math.Min(Max,value));own=true;Bar.Set(n);own=false;f.Box.Text=n.ToString();if(n==v)return;v=n;if(Changed!=null)Changed();}}
@@ -210,7 +210,7 @@ class Num:Flat_ {
  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Ui.Say(e.Graphics,AccessibleName,font,Look.Text,new Rectangle(0,0,(int)(Width*.46)-4,Height));}
 }
 
-// Açılır seçenek: tema renkli menü açar; yukarı/aşağı ok menüyü açmadan değiştirir.
+// Dropdown: opens a themed menu; the up and down arrows change the value without opening it.
 class Choice:Btn {
  public string[] Items=new string[0];int at=-1;public event Action Changed;
  public Choice(){AccessibleRole=AccessibleRole.ComboBox;}
@@ -228,9 +228,9 @@ class Choice:Btn {
  protected override AccessibleObject CreateAccessibilityInstance(){return new Acc(this);}
 }
 
-// İnce kaydırma çubuğu. Zamanlayıcısı yoktur; bağlı olduğu içerik değişince çizilir.
+// Thin scroll bar. It has no timer; it is drawn when the content it is attached to changes.
 class Bar:Control {
- public Func<int[]> State=()=>new[]{0,1,1};public Action<int> Go=n=>{};public float K=1;bool over;int grab=-1;int[] last=new int[3]; // konum, görünen, toplam
+ public Func<int[]> State=()=>new[]{0,1,1};public Action<int> Go=n=>{};public float K=1;bool over;int grab=-1;int[] last=new int[3]; // position, visible, total
  public Bar(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);SetStyle(ControlStyles.Selectable,false);TabStop=false;AccessibleRole=AccessibleRole.ScrollBar;AccessibleName="Scroll";}
  public bool Needed{get{var s=State();return s[2]>s[1];}}
  public void Sync(){var s=State();if(s.SequenceEqual(last))return;last=s;bool n=s[2]>s[1];if(n!=shown){shown=n;Visible=n;}Invalidate();}
@@ -244,7 +244,7 @@ class Bar:Control {
  protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.Clear(Ui.Under(this));Ui.Smooth(g);if(!Needed)return;var t=Thumb;float w=(over||grab>=0?6:4)*K;Ui.Fill(g,new RectangleF(Width-w,t.Top,w,t.Height),w/2,over||grab>=0?Look.Sub:Look.Mark);}
 }
 
-// Satır listesi: Windows liste kutusunun klavye ve ekran okuyucu desteği, kendi çizimi ve ince kaydırma çubuğuyla.
+// Row list: the keyboard and screen reader support of the Windows list box, with custom drawing and a thin scroll bar.
 class Rows:ListBox {
  public Action<Graphics,Rectangle,int> Paint_;public Func<int,string> Name_=i=>"";public string Empty="";public float K=1;public readonly Bar Scroll=new Bar();int hot=-1,top=-1,seen=-1;
  public Rows(int h){DrawMode=DrawMode.OwnerDrawFixed;ItemHeight=h;BackColor=Look.Back;ForeColor=Look.Text;BorderStyle=BorderStyle.None;IntegralHeight=false;Scroll.State=()=>new[]{IsHandleCreated?TopIndex:0,Math.Max(1,ClientSize.Height/ItemHeight),Items.Count};Scroll.Go=n=>TopIndex=Math.Max(0,n);}
@@ -285,12 +285,12 @@ class Rows:ListBox {
   }
   TextRenderer.DrawText(g,Empty,Font,r,Look.Sub,BackColor,flags);
  }
- // select -2: hiçbir satır seçilmez.
+ // select -2: no row is selected.
  public void Fill(int n,int select){int t=IsHandleCreated?TopIndex:0;BeginUpdate();Items.Clear();for(int i=0;i<n;i++)Items.Add(Name_(i));EndUpdate();if(n>0){if(select>-2)SelectedIndex=Math.Max(0,Math.Min(select,n-1));if(IsHandleCreated&&t>0)TopIndex=Math.Min(t,n-1);}Invalidate();Scroll.Sync();}
  public void Line(Graphics g,string t,Rectangle r,Color c,Font f){Ui.Say(g,t,f??Font,c,r);}
 }
 
-// Üst sekmeler: sığmayanlar tekerlek, oklar ve seçimle kayar.
+// Top tabs: those that do not fit scroll with the wheel, arrows and selection.
 class Tabs:Control {
  public string[] Items=new string[0];public float K=1;public Font Icons;public bool Pills,Even;int at,off,hot=-1;public event Action<int> Picked;
  public Tabs(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable|ControlStyles.ResizeRedraw,true);TabStop=true;AccessibleRole=AccessibleRole.PageTabList;Cursor=Cursors.Hand;}
@@ -328,7 +328,7 @@ class Tabs:Control {
  protected override AccessibleObject CreateAccessibilityInstance(){return new Acc(this);}
 }
 
-// Temalı ipucu.
+// Themed tooltip.
 class Tip:ToolTip {
  readonly Font font;
  public Tip(float k,bool dock=false){
@@ -339,7 +339,7 @@ class Tip:ToolTip {
  protected override void Dispose(bool d){base.Dispose(d);if(d)font.Dispose();}
 }
 
-// ---- Menüler ----
+// ---- Menus ----
 class MenuPaint:ToolStripProfessionalRenderer {
  class T:ProfessionalColorTable{public override Color ToolStripDropDownBackground{get{return Look.Back;}}public override Color MenuBorder{get{return Look.Back;}}public override Color ImageMarginGradientBegin{get{return Look.Back;}}public override Color ImageMarginGradientMiddle{get{return Look.Back;}}public override Color ImageMarginGradientEnd{get{return Look.Back;}}}
  readonly float k;readonly Font icons;public MenuPaint(float K,Font i):base(new T()){RoundedEdges=false;k=K;icons=i;}
@@ -362,10 +362,10 @@ class Menu_:ContextMenuStrip {
   d.HandleCreated+=(s,e)=>{int round=2,edge=Look.Edge.R|Look.Edge.G<<8|Look.Edge.B<<16;Native.DwmSetWindowAttribute(d.Handle,33,ref round,4);Native.DwmSetWindowAttribute(d.Handle,34,ref edge,4);};
  }
  public ToolStripMenuItem Put(string icon,string text,Action a){var i=new ToolStripMenuItem(text,null,(s,e)=>a()){Tag=icon};Items.Add(i);return i;}
- // Öğeler eklendikten sonra, gösterilmeden önce: aralıklar ve alt menüler.
+ // After items are added and before showing: spacing and submenus.
  public void Ready(){Space(this);}
  void Space(ToolStripDropDown d){foreach(ToolStripItem i in d.Items){var m=i as ToolStripMenuItem;if(m==null)continue;m.Padding=new Padding((int)(4*k),(int)(5*k),(int)(4*k),(int)(5*k));if(m.HasDropDownItems){Dress(m.DropDown);Space(m.DropDown);}}}
- // Kapanınca kendini bırakır.
+ // Disposes itself when closed.
  public void Later(){Closed+=(s,a)=>{var c=App.Docks.Count>0&&App.Docks[0].IsHandleCreated?(Control)App.Docks[0]:null;if(c!=null)c.BeginInvoke(new Action(Dispose));};}
  public void Animate(Mon m){if(!Look.Motion)return;mon=m;Opacity=.02;}
  protected override void OnOpened(EventArgs e){base.OnOpened(e);if(mon!=null&&fade==null)fade=new Fade(mon.Device,Handle,130,t=>Opacity=Math.Max(.02,t));}
@@ -373,16 +373,16 @@ class Menu_:ContextMenuStrip {
  protected override void Dispose(bool d){base.Dispose(d);if(d){if(fade!=null)fade.Dispose();fade=null;font.Dispose();icons.Dispose();}}
 }
 
-// Tek seferlik kısa geçiş. Ekranın kendi yenilemesiyle ilerler, bitince iş parçacığı bırakılır. Kapatma beklemez.
+// Short one-time transition. Advances with the display's own refresh and releases its thread when done. Closing does not wait.
 class Fade:IDisposable {
  readonly Pacer pacer;readonly Stopwatch w=Stopwatch.StartNew();readonly double ms;readonly Action<double> set;bool gone;
- public static int Live,Steps; // yalnız test
+ public static int Live,Steps; // tests only
  public Fade(string device,IntPtr h,double length,Action<double> a){ms=length/Prefs.Speed;set=a;pacer=new Pacer(device,h);pacer.Start();Live++;}
  public bool Step(){double t=Math.Min(1,w.Elapsed.TotalMilliseconds/ms);Steps++;set(1-Math.Pow(1-t,3));pacer.Done();return t<1;}
  public void Dispose(){if(gone)return;gone=true;Live--;pacer.Dispose();}
 }
 
-// Panelin altındaki saydam pencere: yumuşak köşe, ince kenar ve gölge. Tıklamayı geçirir, odak almaz.
+// Transparent window under the panel: soft corners, thin border and shadow. Lets clicks through and takes no focus.
 class Shade:Form {
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x080800A8;return cp;}}
@@ -391,7 +391,7 @@ class Shade:Form {
  public void Draw(Size body,float radius,float k){
   M=(int)(18*k);Free();s=new Surface(new Size(body.Width+2*M,body.Height+2*M));var g=s.G;g.Clear(Color.Transparent);g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.Half;
   var r=new RectangleF(M,M,body.Width,body.Height);
-  // Gövdenin altında kalan orta kısım gölge katmanlarında boyanmaz; üstü zaten gövdeyle kapanır.
+  // The middle part under the body is not painted in the shadow layers; the body covers it anyway.
   int q=(int)Math.Ceiling(radius+5*k);if(body.Width>2*q&&body.Height>2*q)g.ExcludeClip(new Rectangle(M+q,M+q,body.Width-2*q,body.Height-2*q));
   for(int i=M;i>0;i--){double t=1-i/(double)M;Ui.Fill(g,new RectangleF(r.X-i,r.Y-i+4*k,r.Width+2*i,r.Height+2*i-4*k),radius+i,Color.FromArgb((int)Math.Round(1+t*t*(Look.Light?4:8)/k),0,0,0));}
   g.ResetClip();
@@ -402,23 +402,23 @@ class Shade:Form {
  protected override void Dispose(bool d){if(d)Free();base.Dispose(d);}
 }
 
-// Panel, uyarı ve önizlemenin ortak kabuğu: köşe, gölge, açılış geçişi.
+// Shared shell for panels, notices and previews: corners, shadow, opening transition.
 class Skin:IDisposable {
  readonly Form host;readonly bool fadeHost;readonly float k,radius;Shade shade;Fade fade;Rectangle home;Size cut;
  public Skin(Form h,float K,float r,bool f){host=h;k=K;radius=r*K;fadeHost=f;}
  public Rectangle Home{get{return home;}}public bool Moving{get{return fade!=null;}}
  public void Place(Rectangle r){home=r;Stop();host.Bounds=r;if(host.IsHandleCreated&&host.Visible)Draw(1);}
  void Stop(){if(fade==null)return;fade.Dispose();fade=null;if(fadeHost)host.Opacity=1;}
- // Köşeler: pencere, altındaki gölge resminin bir piksel içinde kesilir; kenar yumuşaklığı gölge resminden gelir.
+ // Corners: the window is clipped within one pixel of the shadow image below it; the soft edge comes from the shadow image.
  void Draw(double t){
   if(cut!=home.Size){cut=home.Size;var old=host.Region;using(var p=IsleDock.Round(new RectangleF(1,1,home.Width-2,home.Height-2),radius*2-2))host.Region=new Region(p);if(old!=null)old.Dispose();}
   if(shade==null)shade=new Shade();shade.Draw(home.Size,radius,k);shade.Push(host.Location,t);if(t>=1)shade.Free();
  }
  public void Under(){if(shade!=null&&shade.Visible)Native.SetWindowPos(shade.Handle,host.Handle,0,0,0,0,0x13);}
- // Pencere gösterilmeden hemen önce ve hemen sonra.
+ // Just before and just after the window is shown.
  public void Before(bool move,Size slide){bool go=move&&Look.Motion;if(fadeHost)host.Opacity=go?.02:1;if(go)host.Location=new Point(home.X+slide.Width,home.Y+slide.Height);Draw(go?0:1);shade.Show();}
  public void After(Mon m,bool move,Size slide){
-  // Tek ekranın Windows pencere sınırı daha uzun ikinci ekrandaki paneli kesmesin.
+  // Keep one display's Windows window size limit from cutting off a panel on a taller second display.
   if(host.Size!=home.Size)Native.SetWindowPos(host.Handle,IntPtr.Zero,host.Left,host.Top,home.Width,home.Height,0x414);
   Under();if(!move||!Look.Motion)return;
   fade=new Fade(m.Device,host.Handle,150,t=>{host.Location=new Point(home.X+(int)Math.Round(slide.Width*(1-t)),home.Y+(int)Math.Round(slide.Height*(1-t)));if(fadeHost)host.Opacity=Math.Max(.02,t);shade.Push(host.Location,t);});

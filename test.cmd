@@ -1,5 +1,5 @@
 @echo off
-rem Otomatik testler. Gercek cubuk, kayit defteri, pano, fare ve klavye kullanilmaz.
+rem Automated tests. The real taskbar, registry, clipboard, mouse and keyboard are not used.
 setlocal
 cd /d "%~dp0"
 set /p VER=<src\version.txt

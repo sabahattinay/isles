@@ -1,3 +1,3 @@
 @echo off
-rem Midnight temasini 60 saniye gosterir. Windows cubuguna ve kayitli ayarlara dokunmaz, hicbir sey kaydetmez.
+rem Shows the Midnight theme for 60 seconds. Does not touch the Windows taskbar or saved settings, and saves nothing.
 start "" "%~dp0Isles.exe" preview 60 midnight effects

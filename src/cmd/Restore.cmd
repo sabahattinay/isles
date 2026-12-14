@@ -1,3 +1,3 @@
 @echo off
-rem Isles'i kapatir ve yalniz Isles'in gizledigi Windows cubuklarini geri getirir.
+rem Closes Isles and brings back only the Windows taskbars that Isles hid.
 start "" "%~dp0Isles.exe" restore

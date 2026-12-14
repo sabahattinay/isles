@@ -1,3 +1,3 @@
 @echo off
-rem Onizleme gibi; cam ve animasyonlari yalniz bu deneme icin acar, hicbir ayari kaydetmez.
+rem Like the preview; turns on glass and animations for this run only and saves no settings.
 start "" "%~dp0Isles.exe" preview 60 effects

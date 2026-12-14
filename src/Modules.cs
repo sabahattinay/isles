@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 
-// Adalardaki sabit düğmeler ile modüller arasındaki bağ. Kapalı modülün hiçbir zamanlayıcısı ya da penceresi yoktur.
+// Links the fixed buttons on the islands to the modules. A disabled module has no timer or window.
 static partial class Modules {
- // Yalnız gerçekten bulunan donanımın göstergesi çıkar.
+ // Indicators appear only for hardware that is actually present.
  public static List<string> Indicators{get{
   var a=new List<string>();
   if(Sys.HasAudio&&Prefs.On("ind.volume",true))a.Add("#volume");

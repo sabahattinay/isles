@@ -8,14 +8,14 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// Farenin yeri tek noktadan okunur; testler gerçek fareye dokunmadan bunu değiştirir.
+// The mouse position is read in one place; tests replace it without touching the real mouse.
 static class Pointer {
  public static Func<Point> Pos=()=>Cursor.Position;
  public static Func<Point,IntPtr> Over=Native.WindowFromPoint;
 }
 enum Edge{Right,Left,Top,Bottom}
 
-// Bir monitörün kenarındaki üç ada. Yerleşim kenar boyunca tek eksende hesaplanır; 48 birim kalınlığa göredir, S ile ölçeklenir.
+// The three islands on one edge of a monitor. Layout is computed on a single axis along the edge, based on a thickness of 48 units and scaled by S.
 class IsleDock:Form {
  const int W=48,Step=44;
  class Slot{public string Key;public AppItem Item;public Bitmap Src,Rest;public float Size,Grow,Focus;public bool Gone;public int Tone;public void Free(){if(Src!=null)Src.Dispose();if(Rest!=null)Rest.Dispose();Src=Rest=null;}}
@@ -26,7 +26,7 @@ class IsleDock:Form {
  int offset,pressAt;string press,dragTo,hoverKey,hoverDone="";bool dragging,filled;DateTime hoverSince;float fade=1;
  List<AppItem> view=new List<AppItem>();List<Slot> slots=new List<Slot>();int capacity;Isle[] isles;
  Surface surface;Pacer pacer;Pane[] panes;Stopwatch clock=new Stopwatch();
- public static Action<IsleDock,double> OnFrame=null; // yalnız ölçüm
+ public static Action<IsleDock,double> OnFrame=null; // measurement only
  readonly Tip tip;
  static readonly StringFormat center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap};
  static readonly Font f14=F(Faces.Strong,14),f13=F(Faces.Strong,13),f12=F(Faces.Body,12),icons=F(Faces.Icon,13),icons16=F(Faces.Icon,19),toolFont=F(Faces.Icon,22),fBadge=new Font("Segoe UI",9.5f,FontStyle.Bold,GraphicsUnit.Pixel);
@@ -42,15 +42,15 @@ class IsleDock:Form {
   AllowDrop=Modules.Tools;
   previewDelay.Tick+=(sender,args)=>{previewDelay.Stop();HoverTick();};
  }
- // Sağda ayrılmış boşluk varsa ona uy; yoksa ekran ölçeğine göre 48 px. Ardından kullanıcının boyut tercihi.
+ // Match the reserved space on the right if there is any; otherwise use 48 px at the display scale. The user's size preference is applied after that.
  public static int Width_(Mon m){int gap=Prefs.Side(m)==Edge.Right?m.Bounds.Right-m.Work.Right:0;int b=Math.Max(46,Math.Min(144,gap>=40&&gap<=160?gap:48*m.Dpi/96));int requested=Math.Max(32,Math.Min(200,b*Prefs.Size(m)/100));
   bool vertical=Prefs.Side(m)==Edge.Right||Prefs.Side(m)==Edge.Left;
   int span=vertical?m.Bounds.Height:m.Bounds.Width;
-  // Dar alanda her araç ve en az bir uygulama için yer bırak.
+  // In tight spaces, leave room for every tool and at least one app.
   return Modules.Tools&&Prefs.Shown("focus")?Math.Min(requested,Math.Max(32,span*48/552)):requested;}
  public static GraphicsPath Round(RectangleF r,float d){d=Math.Max(1,Math.Min(d,Math.Min(r.Width,r.Height)));var p=new GraphicsPath();p.AddArc(r.Left,r.Top,d,d,180,90);p.AddArc(r.Right-d,r.Top,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.Left,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
 
- // ---- Yerleşim ----
+ // ---- Layout ----
  PointF C(float main,float cross){return V?new PointF(cross,main):new PointF(main,cross);}
  RectangleF R(float main,float cross,float lenMain,float lenCross){return V?new RectangleF(cross,main,lenCross,lenMain):new RectangleF(main,cross,lenMain,lenCross);}
  int Main(int x,int y){return V?y:x;}
@@ -112,11 +112,11 @@ class IsleDock:Form {
  RectangleF Zone(Isle i){return R(i.At,2,i.Len,W-4);}
  float TargetApps(out float len){var l=isles.Select(i=>LenOf(i.Kind,true)).ToArray();int n=Array.FindIndex(isles,i=>i.Kind=="apps");len=l[n];return Ats(l,true)[n];}
  public Rectangle Middle{get{float len,at=TargetApps(out len);return Px(R(at,2,len,W-4));}}
- // Geçiş bitince duracağı yer; önizleme paneli buna göre açılır. Ekran koordinatı, kenar ekseninde.
+ // Where it will rest when the transition ends; the preview panel opens based on this. Screen coordinate, along the edge axis.
  public int IconCenter(string key){float len,at=TargetApps(out len);int i=Live.ToList().FindIndex(x=>x.Key==key);return Origin+(int)((at+6+(Math.Max(0,i)+1.5f)*Step)*S);}
- public const int None=int.MinValue; // ekran koordinatı negatif olabilir, -1 "yok" anlamına gelemez
+ public const int None=int.MinValue; // screen coordinates can be negative, so -1 cannot mean "none"
  public int CellCenter(string id){foreach(var i in isles)foreach(var c in i.Cells)if(c.Id==id)return Origin+(int)((c.At+c.Len/2)*S);return None;}
- // O anda ekranda görünen yere göre: kullanıcı neyi görüyorsa ona tıklar. "" = Başlat, "#..." = sabit düğmeler.
+ // Based on what is on screen at that moment: users click what they see. "" = Start, "#..." = fixed buttons.
  string Hit(int px){
   float m=px/S;foreach(var i in isles)foreach(var c in i.Cells)if(m>=c.At&&m<c.At+c.Len)return c.Slot!=null&&c.Slot.Gone?null:c.Id;
   return null;
@@ -133,17 +133,17 @@ class IsleDock:Form {
    if(s.Item==null||s.Item.Icon!=i.Icon||s.Src==null){s.Free();s.Src=new Bitmap(i.Icon);int d=Math.Max(8,(int)Math.Round(icon*S));s.Rest=new Bitmap(d,d,PixelFormat.Format32bppPArgb);using(var g=Graphics.FromImage(s.Rest)){g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;g.DrawImage(s.Src,new Rectangle(0,0,d,d));}s.Tone=Tone(s.Rest);}
    s.Item=i;s.Gone=false;next.Add(s);
   }
-  // Kapanan simge yerinde küçülür; önceki komşusunun ardında kalır.
+  // The icon of a closed app shrinks in place and stays behind its previous neighbour.
   for(int n=0;n<slots.Count;n++){var s=slots[n];if(keys.Contains(s.Key))continue;if(snap||s.Size<.02f){s.Free();continue;}
    s.Gone=true;int at=0;for(int k=n-1;k>=0;k--){int p=next.IndexOf(slots[k]);if(p>=0){at=p+1;break;}}next.Insert(at,s);}
   slots=next;
  }
- // Zeminle karışan simge: 1 = neredeyse beyaz, -1 = neredeyse siyah, 0 = sorunsuz.
+ // Icon that blends into the background: 1 = almost white, -1 = almost black, 0 = fine.
  public static int Tone(Bitmap b){
   double sum=0;int n=0;for(int y=0;y<b.Height;y++)for(int x=0;x<b.Width;x++){var c=b.GetPixel(x,y);if(c.A<128)continue;sum+=(.2126*c.R+.7152*c.G+.0722*c.B)/255;n++;}
   return n==0?0:sum/n>.88?1:sum/n<.14?-1:0;
  }
- // Paneli açık olan düğme işaretli durur.
+ // The button whose panel is open stays highlighted.
  string OpenCell{get{var c=Sheet.Current;return c==null||c.Home!=this||c.Kind=="settings"?"-":Sheet.Cell(c.Kind);}}
  string Stamp(string kind){
   string look=Look.Stamp+"|"+OpenCell+"|"+LenOf("focus",true)+"|"+LenOf("system",true)+"|";
@@ -163,7 +163,7 @@ class IsleDock:Form {
  void Forget(){foreach(var i in isles)i.Stamp="";}
  int BadgeOf(Slot s){return Badges.For(s.Item,Model.Windows(s.Item,Monitor.H));}
 
- // ---- Hareket ----
+ // ---- Motion ----
  float FocusTarget(Slot s){return !s.Gone&&s.Item.Wins.Any(w=>w.H==App.Active&&(!Model.Set.MonitorOnly||w.Mon==Monitor.H))?1:0;}
  bool Moving(){if(fade<1)return true;foreach(var s in slots)if(s.Size!=(s.Gone?0:1)||s.Grow!=GrowTarget(s)||s.Focus!=FocusTarget(s))return true;return false;}
  float GrowTarget(Slot s){return Look.Motion&&!dragging&&!s.Gone&&hoverKey==s.Key?1:0;}
@@ -180,7 +180,7 @@ class IsleDock:Form {
   if(pacer==null)pacer=new Pacer(Monitor.Device,Handle);
   if(!pacer.Running){clock.Restart();pacer.Start();}
  }
- // Kareden bağımsız yaklaşma: 60, 144 ya da 200 Hz'de aynı sürede biter.
+ // Frame-independent easing: takes the same time at 60, 144 or 200 Hz.
  static float Ease(float v,float t,double dt,double tau){v+=(t-v)*(float)(1-Math.Exp(-dt/tau));return Math.Abs(t-v)<.012f?t:v;}
  void FrameTick(){
   if(IsDisposed||pacer==null)return;long t0=Stopwatch.GetTimestamp();
@@ -193,7 +193,7 @@ class IsleDock:Form {
   pacer.Done();
  }
  protected override void WndProc(ref Message m){if(m.Msg==Pacer.Frame){FrameTick();return;}base.WndProc(ref m);}
- // Açılışta ve tam ekrandan dönüşte kısa belirme.
+ // Short fade-in at startup and when returning from full screen.
  public void Appear(){
   fade=Look.Motion?.05f:1;Show();if(Bounds!=intended)Native.SetWindowPos(Handle,IntPtr.Zero,intended.X,intended.Y,intended.Width,intended.Height,0x414);SetPanes(false);UpdateDock(true);Render(7);Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);Animate();
  }
@@ -220,7 +220,7 @@ class IsleDock:Form {
   hoverSince=DateTime.MaxValue.AddYears(-1);var it=Find(key);if(it!=null)Previews.Open(this,it);
  }
 
- // ---- Cam ----
+ // ---- Glass ----
  public List<Rectangle> PaneBounds{get{return panes==null?new List<Rectangle>():panes.Where(p=>p.Visible).Select(p=>Native.Frame(p.Handle)).ToList();}}
  void SetPanes(bool show){
   if(!Look.Blur||!show){if(panes!=null){foreach(var p in panes){if(Look.Blur)p.Hide();else p.Dispose();}if(!Look.Blur)panes=null;}return;}
@@ -230,13 +230,13 @@ class IsleDock:Form {
  }
  public void LookChanged(){if(panes!=null){foreach(var p in panes)p.Dispose();panes=null;}Forget();if(Visible)UpdateDock(true);}
 
- // ---- Çizim ----
+ // ---- Drawing ----
  public Bitmap Draw(){Arrange();var b=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb);using(var g=Graphics.FromImage(b))for(int n=0;n<3;n++)DrawIsle(g,isles[n]);return b;}
  public void Render(int parts){
   if(IsDisposed||!IsHandleCreated||!filled)return;
   if(surface==null){surface=new Surface(Size);parts=7;}
   Arrange();var dirty=Rectangle.Empty;
-  // Komşu adanın eski yeri değişen bantla çakışırsa o da yeniden çizilir.
+  // If the neighbouring island's old position overlaps the changed band, it is redrawn too.
   var now=isles.Select(i=>i.Len==0?Rectangle.Empty:Rectangle.Inflate(Px(Zone(i)),4,4)).ToArray();
   for(int j=0;j<3;j++)if(now[j]!=isles[j].Last)parts|=1<<j;
   var bands=new Rectangle[3];for(int n=0;n<3;n++)bands[n]=isles[n].Last.IsEmpty?now[n]:now[n].IsEmpty?isles[n].Last:Rectangle.Union(isles[n].Last,now[n]);
@@ -248,7 +248,7 @@ class IsleDock:Form {
    isles[n].Last=now[n];
   }
   surface.G.ResetClip();if(dirty.IsEmpty)return;
-  // Ekran kilidi/uyku sırasında geçici olarak reddedilebilir; sonraki çizim düzeltir.
+  // May be refused temporarily while the screen is locked or asleep; the next draw corrects it.
   if(!surface.Push(Handle,Location,dirty,(byte)(255*fade))){Forget();Env.Log("render skipped "+Marshal.GetLastWin32Error());}
   if(Visible&&Look.Blur)SetPanes(fade>=1);
  }
@@ -264,7 +264,7 @@ class IsleDock:Form {
   else foreach(var c in i.Cells){
    bool tool=i.Kind=="focus"&&c.Id!="#pomo",note=c.Id=="#capture",over=c.Id==hoverKey,open=c.Id==OpenCell;
    if(tool){
-    // Katmanlı pencerede saydam kenar tıklamayı almaz. Araç satırı ekran kenarına kadar uzanır.
+    // In a layered window, a transparent edge does not receive clicks. The tool row extends to the screen edge.
     using(var b=new SolidBrush(Color.FromArgb(1,Look.Back)))g.FillRectangle(b,R(c.At,0,c.Len,W));
     if(note||over||open){
      var hit=R(c.At+2,5,c.Len-4,W-10);Color tone=note?Look.Mint:Look.Accent;
@@ -287,7 +287,7 @@ class IsleDock:Form {
  }
  void DrawPomodoro(Graphics g,float at){
   var o=V?new PointF(10,at+12):new PointF(at+10,10);var col=Pomodoro.OnBreak?Look.Lilac:Look.Mint;
-  // Halka kalan süreyi gösterir: tam halka daha başlamamış oturumdur.
+  // The ring shows the time left: a full ring is a session that has not started yet.
   using(var pen=new Pen(Look.Track,2.4f))g.DrawEllipse(pen,o.X,o.Y,28,28);using(var pen=new Pen(col,2.4f){StartCap=LineCap.Round,EndCap=LineCap.Round}){float sweep=(float)(360*Pomodoro.Left);if(sweep>359)g.DrawEllipse(pen,o.X,o.Y,28,28);else if(sweep>1)g.DrawArc(pen,o.X,o.Y,28,28,270-sweep+360,sweep);}
   Ui.Transport(g,Pomodoro.Running,col,o.X+14,o.Y+14,11);
   Ui.CenterInk(g,Pomodoro.Remaining,f13,Look.Text,V?24:at+66,V?at+56:24);
@@ -308,7 +308,7 @@ class IsleDock:Form {
     Ui.Fill(g,tile,9,Color.FromArgb((int)(hover*(Look.Light?34:44)),Look.Accent));
     Ui.Outline(g,tile,9,Color.FromArgb((int)(hover*85),Look.Accent),1);
    }
-   // Simge yuvasının yeri değişmez; yalnız resim büyür.
+   // The icon slot does not move; only the image grows.
    float d=icon*s.Size*(1+.115f*s.Grow),alpha=s.Size*(wins.Count==0&&!s.Gone?.42f:1);var box=new RectangleF(o.X-d/2,o.Y-d/2,d,d);bool still=s.Grow==0&&s.Size==1;
    if(s.Tone==(Look.Light?1:-1))using(var b=new SolidBrush(Color.FromArgb((int)(255*alpha),Look.Light?Color.FromArgb(48,60,84):Color.FromArgb(222,229,239))))using(var p=Round(RectangleF.Inflate(box,2,2),12))g.FillPath(b,p);
    var img=still?s.Rest:s.Src;g.InterpolationMode=still?InterpolationMode.Bilinear:InterpolationMode.HighQualityBilinear;
@@ -341,7 +341,7 @@ class IsleDock:Form {
   }
  }
 
- // ---- Fare ----
+ // ---- Mouse ----
  protected override void OnMouseMove(MouseEventArgs e){
   int at=Main(e.X,e.Y);string h=Hit(at);
   if(press!=null&&!dragging&&Math.Abs(at-pressAt)>8*S){dragging=true;Previews.Hide_();tip.Hide(this);}
@@ -370,7 +370,7 @@ class IsleDock:Form {
   else if(h[0]=='#'){Previews.Hide_();Modules.Click(this,h);}
   else if(it!=null){press=h;pressAt=at;}
  }
- // Basılan simge yerine değil kimliğine bakılır; bu sırada ada boyu değişse de yanlış uygulama açılmaz.
+ // The pressed icon is matched by identity, not position, so the wrong app does not open if the island changes size meanwhile.
  protected override void OnMouseUp(MouseEventArgs e){
   if(e.Button!=MouseButtons.Left||press==null)return;
   string from=press,to=dragTo;bool drag=dragging;EndPress();

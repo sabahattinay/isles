@@ -4,10 +4,10 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
 
-// Yalnız ISLES_TEST tanımlıyken: uzun kullanım testinin gerçek programı sürmesi için. Pano burada da sahtedir.
+// Only when ISLES_TEST is defined: lets the long-run test drive the real program. The clipboard is fake here too.
 static class TestHooks {
  static int seed;
- // Yalnız ekran görüntüsü için: gerçek pencere, ses ve ağ yerine örnek veri. ISLES_TEST olmadan hiçbir etkisi yoktur.
+ // For screenshots only: sample data instead of real windows, audio and network. Has no effect without ISLES_TEST.
  public static readonly bool Demo=Env.Test!=""&&Environment.GetEnvironmentVariable("ISLES_DEMO")=="1";
  class Audio_:IAudio{float v=.62f;bool m;public bool Read(out float a,out bool b){a=v;b=m;return true;}public void SetVolume(float a){v=a;}public void SetMuted(bool b){m=b;}public List<AudioDevice> Devices(){return new List<AudioDevice>{new AudioDevice{Id="1",Name="Speakers",Default=true},new AudioDevice{Id="2",Name="Headphones"}};}public bool SetDefault(string id){return true;}}
  public static void Fake(){Sys.Audio=new Audio_();Sys.ReadBattery=()=>new Battery{Present=true,Percent=82,Minutes=252};Sys.ReadWifi=Sys.ReadBluetooth=()=>Link.Connected;Sys.ReadWired=()=>false;}
@@ -32,7 +32,7 @@ static class TestHooks {
   if(App.Docks.Count==0)return;var d=Demo?Main_:App.Docks[seed%App.Docks.Count];
   if(n<8){Sheet.CloseAll();if(n==6)Modules.Click(d,"#battery");else if(n==7)Modules.Click(d,"#clock");else Modules.Open(d,sheets[n]);}
   else if(n==10){Clips.Enable(true);Clips.Take();}
-  // Pano üst sınırı: sıkışmayan büyük resimler.
+  // Clipboard upper limit: large images that do not compress.
   else if(n==17){var b=new Bitmap(1000,900,PixelFormat.Format32bppArgb);var q=b.LockBits(new Rectangle(0,0,1000,900),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);var z=new byte[3600000];new Random(seed++).NextBytes(z);System.Runtime.InteropServices.Marshal.Copy(z,0,q.Scan0,z.Length);b.UnlockBits(q);Clips.TakeImage(b);}
   else if(n==11){if(!Pomodoro.Running)Pomodoro.Toggle();}
   else if(n==12)throw new InvalidOperationException("test crash");
@@ -45,7 +45,7 @@ static class TestHooks {
   else if(n==31){Sheet.CloseAll();Pointer.Pos=()=>Previews.Current!=null?Previews.Current.Location:new Point(-30000,0);Previews.Open(Main_,Model.Items[1]);}
   else if(n==32)Notice.Show("Focus finished","Short break (5 min) is next. Click here to start it.");
   else if(n==33)App.ShowMenu(Main_,Modules.ToolsMenu(Main_),Main_.CellCenter("#capture"));
-  // Çalışan sayaç: sahte saatle 6 dk 36 sn ilerlemiş, ikinci tur.
+  // Running timer: 6 min 36 s in by the fake clock, second round.
   else if(n==34){double t=0;Pomodoro.Now=()=>t;Pomodoro.Reset();Pomodoro.Round=1;Pomodoro.Toggle();for(int i=0;i<396;i+=12){t+=12000;Pomodoro.Tick();}}
   else if(n==16)foreach(var x in App.Docks)x.SetHover(null);
  }

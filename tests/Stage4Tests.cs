@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
-// 0.4.0: verimlilik araçları. Gerçek pano, dosya, not ve pencere düzeni kullanılmaz.
+// 0.4.0: productivity tools. The real clipboard, files, notes and window layout are not used.
 static partial class Tests {
  class FakeClips:IClipSource{
   public bool Listening,Busy,Allowed=true;public string Text;public Func<Image> Img;public Clip Last;public int Reads;
@@ -32,7 +32,7 @@ static partial class Tests {
   Modules.Open(d,"pomodoro");Shot(Sheet.Current,"pomodoro.png");Sheet.CloseAll();SettingsSheet.Page_(SettingsSheet.Timer_);Modules.Open(d,"settings");AllOf(Sheet.Current).OfType<Num>().First(c=>c.AccessibleName=="Focus").Value=50;Ok("P1","settings change the length",Pomodoro.Minutes(Pomodoro.Phase.Focus)==50&&Settings.Load(Env.FileIn("settings.txt")).Opt["pomo.focus"]=="50");Sheet.CloseAll();
   Pomodoro.Reset();Pomodoro.Now=rn;Stats.Today=rt;foreach(var k in Model.Set.Opt.Keys.Where(k=>k.StartsWith("pomo")).ToList())Prefs.Put(k,null);Pomodoro.Reset();
 
-  // ---- Pano ----
+  // ---- Clipboard ----
   var src=new FakeClips();var rs=Clips.Source;var rw=Clips.Work;Clips.Stop();Clips.Source=src;Clips.Work=a=>a();
   src.Text="secret";Clips.Apply();Clips.Changed();Pump(250);Ok("P3","clipboard is off by default: not listened, not read",!src.Listening&&src.Reads==0&&Clips.Items.Count==0);
   Clips.Enable(true);src.Text="first";Clips.Changed();Clips.Changed();Wait(()=>Clips.Items.Count==1,2000);Pump(200);Ok("P3","turned on: copied text is kept once",src.Listening&&Clips.Items.Count==1&&src.Reads==1&&Clips.Items[0].Text=="first");
@@ -53,21 +53,21 @@ static partial class Tests {
   Ok("P3","total image size stays under the limit",Clips.Items.Sum(c=>c.Bytes)<=Clips.MaxBytes&&Clips.Items.Count>2,Clips.Items.Sum(c=>c.Bytes)/1048576+" MB, "+Clips.Items.Count);
   Clips.Enable(false);Clips.Clear(true);Clips.Stop();Clips.Source=rs;Clips.Work=rw;src.Img=null;Prefs.Put("clip.max",null);Prefs.Put("clip.on",null);
 
-  // ---- Notlar ----
+  // ---- Notes ----
   Modules.Open(d,"notes");var ns=(NotesSheet)Sheet.Current;ns.Text_="Alışveriş\r\nikinci satır";bool sv=Wait(()=>Notes.List().Count==1&&Notes.Read(Notes.List()[0])=="Alışveriş\r\nikinci satır",3000);Ok("P4","note saves itself",sv);
   ns.New();ns.Text_="second";Sheet.CloseAll();Ok("P4","closing at once keeps the last text",Notes.List().Count==2&&Notes.List().Any(n=>Notes.Read(n)=="second"));
   Modules.Open(d,"notes");ns=(NotesSheet)Sheet.Current;Shot(ns,"notes.png");Find<Button>("Delete").PerformClick();bool del=Notes.List().Count==1;Find<Button>("Undo delete").PerformClick();Ok("P4","delete and undo",del&&Notes.List().Count==2);
   ns.New();Sheet.CloseAll();Ok("P4","empty note leaves no file",Notes.List().Count==2);
   string dd=Env.Data;Modules.Open(d,"notes");ns=(NotesSheet)Sheet.Current;ns.New();string block=Path.Combine(dd,"blocked");File.WriteAllText(block,"x");Env.Data=block;ns.Text_="must not be lost";Sheet.CloseAll();Env.Data=dd;Ok("P4","disk refuses: text is kept for the next try",Notes.List().Any(n=>Notes.Read(n)=="must not be lost"));File.Delete(block);Notes.Forget();
 
-  // ---- Raf ----
+  // ---- Shelf ----
   string a1=Env.FileIn("shelf a.txt"),a2=Env.FileIn("shelf b.txt");File.WriteAllText(a1,"1");File.WriteAllText(a2,"2");Shelf.Items=null;
   var ev=new DragEventArgs(new DataObject(DataFormats.FileDrop,new[]{a1,a2}),0,0,0,DragDropEffects.Copy|DragDropEffects.Move|DragDropEffects.Link,DragDropEffects.None);Drop(d,"OnDragOver",ev);bool link=ev.Effect==DragDropEffects.Link;Drop(d,"OnDragDrop",ev);
   Ok("P5","files dropped on the dock go to the shelf, never as a move",link&&Shelf.Items.Count==2&&Sheet.Current is ShelfSheet&&Shelf.In(DragDropEffects.Move)==DragDropEffects.None&&(Shelf.Out&DragDropEffects.Move)==0);Shot(Sheet.Current,"shelf.png");
   Shelf.Add(new[]{a1.ToUpperInvariant()});bool dup=Shelf.Items.Count==2;Shelf.Items=null;Shelf.Load();bool keep=Shelf.Items.Count==2;File.Delete(a2);bool miss=Shelf.Missing(a2)&&!Shelf.Missing(a1)&&!Shelf.Missing("\\\\no-such-server\\x");
   Shelf.Remove(a1);Ok("P5","no duplicates, kept after restart, missing marked; removing keeps the file",dup&&keep&&miss&&File.Exists(a1)&&Shelf.Items.Count==1);Shelf.Clear();Sheet.CloseAll();
 
-  // ---- Üstte tutma ve çalışma alanları: yalnız deneme pencereleri ----
+  // ---- Keep on top and workspaces: test windows only ----
   var mons=Native.Monitors();var mon=mons.Find(m=>m.Bounds.Width==1920)??mons[0];var wa=mon.Bounds;string arg="windows 2 normal "+(wa.Left+100)+" "+(wa.Top+100)+" 420 260";
   var p=Run(Self,arg);var mineP=new HashSet<int>{p.Id};Spaces.Filter=h=>Native.Title(h).StartsWith("Isles test");
   Func<List<IntPtr>> wins=()=>{var l=new List<IntPtr>();Native.EnumWindows((h,z)=>{if(Native.IsWindowVisible(h)&&Native.Title(h).StartsWith("Isles test"))l.Add(h);return true;},IntPtr.Zero);return l.OrderBy(h=>Native.Title(h)).ToList();};
@@ -89,7 +89,7 @@ static partial class Tests {
   Modules.Open(d,"spaces");Shot(Sheet.Current,"spaces.png");var db=Find<Button>("Delete");db.PerformClick();bool ask=Spaces.Items.Count==1;db.PerformClick();Ok("P7","delete asks first",ask&&Spaces.Items.Count==0);Sheet.CloseAll();
   File.WriteAllText(Env.FileIn("workspaces.txt"),"garbage");Spaces.Forget();Spaces.Load();Ok("P7","damaged file: empty list, copy kept",Spaces.Items.Count==0&&File.Exists(Env.FileIn("workspaces.txt.bad")));Spaces.Filter=h=>true;Spaces.Forget();
 
-  // ---- Önizleme hiçbir araç dosyası yazmaz ----
+  // ---- Preview writes no tool files ----
   Notice.Hide_();var snap=Directory.GetFiles(Env.Data,"*",SearchOption.AllDirectories).Where(f=>!f.EndsWith(".log")).ToDictionary(f=>f,f=>File.GetLastWriteTimeUtc(f).Ticks);Env.ReadOnly=true;
   Modules.Open(d,"notes");((NotesSheet)Sheet.Current).New();((NotesSheet)Sheet.Current).Text_="preview";Sheet.CloseAll();bool mem=Notes.List().Any(n=>Notes.Read(n)=="preview");Shelf.Add(new[]{a1});Stats.Add(100,1);Stats.Save();Spaces.Load();Spaces.Add(new Space{Name="p"});Clips.Add(new Clip{Text="p",Id="tp"});Clips.Pin(Clips.Items[0]);Prefs.Put("pomo.focus","9");
   var after=Directory.GetFiles(Env.Data,"*",SearchOption.AllDirectories).Where(f=>!f.EndsWith(".log")).ToDictionary(f=>f,f=>File.GetLastWriteTimeUtc(f).Ticks);Env.ReadOnly=false;Ok("P8","preview: tools work but write nothing",mem&&snap.Count==after.Count&&snap.All(s=>after[s.Key]==s.Value));

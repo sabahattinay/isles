@@ -1,5 +1,5 @@
 @echo off
-rem Yalniz derler, test calistirmaz.
+rem Builds only, does not run tests.
 cd /d "%~dp0.."
 call "%CD%\build.cmd" || exit /b 1
 if not exist tests\out\fonts mkdir tests\out\fonts

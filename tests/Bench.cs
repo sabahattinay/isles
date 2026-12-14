@@ -7,8 +7,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-// Gerçek kare ölçümü: Windows'un masaüstü kopyalama arabirimi (DXGI) her monitöre basılan karenin zamanını verir.
-// Görüntü içeriği okunmaz; yalnız zaman ve değişen alan bilgisi kullanılır. Yalnız tamamen adanın sütununda kalan değişiklikler sayılır; yine de bu "masaüstü güncellemesi"dir, uygulamanın FPS değeri değildir.
+// Real frame measurement: Windows' desktop duplication interface (DXGI) gives the time of each frame presented on each monitor.
+// Image content is not read; only timing and changed-area information is used. Only changes entirely within the island's column count; even so, this is a "desktop update", not the app's FPS.
 static class Bench {
  [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid iid,out IntPtr f);
  [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(IntPtr a,int type,IntPtr sw,int flags,IntPtr lv,int n,int sdk,out IntPtr dev,out int level,out IntPtr ctx);
@@ -31,7 +31,7 @@ static class Bench {
     int hr=V<Dup_>(o1,22)(o1,dev,out du);if(hr!=0){Console.WriteLine("duplicate hr="+hr.ToString("x"));return IntPtr.Zero;}return du;}}
  }
  static int rot;
- // Dikey ekranda değişen alanlar panelin kendi yönünde gelir; masaüstü yönüne çevrilir.
+ // On a portrait display, changed areas arrive in the panel's own orientation and are converted to desktop orientation.
  static Rectangle Rotate(Native.RECT r,Mon m){int W=m.Bounds.Width,H=m.Bounds.Height;return rot==2?Rectangle.FromLTRB(W-r.B,r.L,W-r.T,r.R):rot==4?Rectangle.FromLTRB(r.T,H-r.R,r.B,H-r.L):rot==3?Rectangle.FromLTRB(W-r.R,H-r.B,W-r.L,H-r.T):r.Rect;}
  class Run_{public List<long> at=new List<long>();public List<double> draw=new List<double>();public int other,coalesced;public bool ok;}
  static void Watch(Mon m,Rectangle band,Run_ r,Func<bool> stop,ManualResetEvent ready){
@@ -53,7 +53,7 @@ static class Bench {
    var band=new Rectangle(d.Left-m.Bounds.Left,0,d.Width,d.Height);var t=new Thread(()=>Watch(m,band,r,()=>end,ready));t.Start();ready.WaitOne();
    IsleDock.OnFrame=(q,ms)=>{if(q==d)r.draw.Add(ms);};sw.Restart();long nextAt=0;int n=0;long from=Stopwatch.GetTimestamp();var me=Process.GetCurrentProcess();var cpu=me.TotalProcessorTime;
    while(sw.ElapsedMilliseconds<5000){Application.DoEvents();
-    if(sw.ElapsedMilliseconds>=nextAt){n++;nextAt+=100; // hareket bitmeden yenisi başlar: kesintisiz animasyon
+    if(sw.ElapsedMilliseconds>=nextAt){n++;nextAt+=100; // the next one starts before the motion ends: continuous animation
      if(mode=="hover")d.SetHover(names[n%8]);else{Model.Merge(names.Take(n%2==0?8:6).Select(x=>App_(x,mons)));App.UpdateAll();}}
     Native.MsgWaitForMultipleObjects(0,IntPtr.Zero,false,1,0x4ff);}
    long to=Stopwatch.GetTimestamp();me.Refresh();double load=(me.TotalProcessorTime-cpu).TotalMilliseconds/(sw.ElapsedMilliseconds*(double)Environment.ProcessorCount)*100;end=true;t.Join();IsleDock.OnFrame=null;d.SetHover(null);Model.Merge(names.Select(x=>App_(x,mons)));App.UpdateAll();

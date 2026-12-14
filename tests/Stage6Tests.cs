@@ -6,13 +6,13 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-// 0.6.0: kararlılık. Gerçek program, sahte çubuk ve sahte pano ile.
+// 0.6.0: stability. With the real program, a fake taskbar and a fake clipboard.
 static partial class Tests {
  static void Hook(Process p,int n){var h=ControlOf(p);if(h!=IntPtr.Zero)Native.PostMessageW(h,0x80FE,(IntPtr)n,IntPtr.Zero);}
  static long Priv(params Process[] ps){long s=0;foreach(var p in ps){p.Refresh();s+=p.PrivateMemorySize64;}return s;}
  static void StabilityTests(){
   ClearModel();ClearOpt();App.Live=false;Sys.Stop();Model.Save();
-  // Sahte yerleşimler: negatif koordinat, farklı ölçek, dikey ekran
+  // Fake layouts: negative coordinates, different scales, portrait display
   var H=Native.Monitors();var sets=new List<List<Mon>>();int[] dpis={96,120,144,192};
   for(int i=0;i<40;i++){var r=new Random(i);var l=new List<Mon>();int n=1+i%3;for(int k=0;k<n;k++){int w=new[]{1280,1440,1920,2560}[r.Next(4)],h=new[]{720,1080,1440,2560}[r.Next(4)];var b=new Rectangle(r.Next(-5000,3000),r.Next(-2000,2000),w,h);l.Add(new Mon{H=new IntPtr(100+k),Bounds=b,Work=b,Dpi=dpis[r.Next(4)],Id="S"+k,Device="none"});}sets.Add(l);}
   var kinds=new[]{"right","left","top","bottom"};bool inside=true;string why="";Model.Merge(Enumerable.Range(0,30).Select(i=>Fake("x"+i,1,H[0].H)));App.shift=0;
@@ -25,7 +25,7 @@ static partial class Tests {
   Ok("R1","160 display changes (negative places, 100-200%, 4 edges): docks inside their display",inside,why);Ok("R1","  no resources left behind",g1-g0<=10&&u1-u0<=10&&h1-h0<=20,"gdi "+g0+">"+g1+" user "+u0+">"+u1+" handles "+h0+">"+h1+" private "+m0/1048576+">"+m1/1048576+" MB");
   ClearModel();ClearOpt();App.shift=56;App.SyncMonitors(H);Sheet.CloseAll();Model.Save();
 
-  // Kullanıcının tam ekran penceresi varsa o ekranın adası gizlidir.
+  // If the user has a full-screen window, the island on that display is hidden.
   Func<int> expect=()=>H.Count-FullScreen.Find(H).Count;
   var bars=StartBars(3,1);var pre=Bars.All().First(x=>!Bars.IsWindowVisible(x));
   var m=Run(isles,"trial 90");Wait(()=>Vis()==0&&DocksOf(m).Count==expect());Pump(1500);var before=DocksOf(m);
@@ -42,7 +42,7 @@ static partial class Tests {
   Kill(bars);
  }
 
- // Uzun kullanım: gerçek program, dakikada bir örnek. IslesTests.exe soak <Isles.exe> <dakika>
+ // Long run: real program, one sample per minute. IslesTests.exe soak <Isles.exe> <minutes>
  static int Soak(string exe,double minutes){
   isles=Path.GetFullPath(exe);string data=Path.Combine(Path.GetDirectoryName(Self),"soak-data");if(Directory.Exists(data))Directory.Delete(data,true);Environment.SetEnvironmentVariable("ISLES_TEST","SOAK");Environment.SetEnvironmentVariable("ISLES_DATA",data);
   var bar=StartBars(3,0);var s=new Settings{Motion="on"};s.Save(Env.FileIn("settings.txt"));var m=Run(isles,"trial "+(int)(minutes*60+120));Wait(()=>Vis()==0);Pump(8000);var g=Guard_(m);

@@ -1,4 +1,4 @@
-# Ayni kosulda surum karsilastirma. Sahte cubuk, gecici veri klasoru. Ornek: measure.ps1 -Versions 0.2.0,0.2.1 -Idle 40
+# Compares versions under the same conditions. Fake taskbar, temporary data folder. Example: measure.ps1 -Versions 0.2.0,0.2.1 -Idle 40
 param([string[]]$Versions,[int]$Idle=40,[int]$Rounds=2,[string]$Settings='')
 $root=Split-Path $PSScriptRoot;$tmp=Join-Path $env:TEMP 'isles-measure';$env:ISLES_TEST='MEAS'
 $bars=Start-Process "$root\tests\out\IslesTests.exe" -ArgumentList 'bars 3 0' -PassThru -WindowStyle Hidden;Start-Sleep 2

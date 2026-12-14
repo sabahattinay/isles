@@ -7,10 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-// Odak süresi, molalar. Uyku ve askıda geçen süre sayılmaz.
+// Focus time and breaks. Time spent asleep or suspended does not count.
 static class Pomodoro {
  public enum Phase{Focus,Short,Long}
- public static Func<double> Now=()=>Stopwatch.GetTimestamp()*1000.0/Stopwatch.Frequency; // testte sahte saat
+ public static Func<double> Now=()=>Stopwatch.GetTimestamp()*1000.0/Stopwatch.Frequency; // fake clock in tests
  public static Phase Current;public static int Round;static double done,last,saved;static bool run;
  public static int Minutes(Phase p){return p==Phase.Focus?Prefs.Num("pomo.focus",25,1,180):p==Phase.Short?Prefs.Num("pomo.short",5,1,60):Prefs.Num("pomo.long",15,1,120);}
  public static int Rounds{get{return Prefs.Num("pomo.rounds",4,1,12);}}
@@ -22,7 +22,7 @@ static class Pomodoro {
  public static bool Running{get{return run;}}
  public static bool OnBreak{get{return Current!=Phase.Focus;}}
  public static string Remaining{get{Flow();int s=(int)Math.Max(0,Math.Ceiling(Length-done-.001));return (s/60).ToString("00")+":"+(s%60).ToString("00");}}
- public static double Left{get{Flow();return Math.Max(0,Math.Min(1,1-done/Length));}} // kalan kısım, 0–1
+ public static double Left{get{Flow();return Math.Max(0,Math.Min(1,1-done/Length));}} // fraction left, 0–1
  public static string Stamp{get{return Remaining+run+Current;}}
  public static string Name(Phase p){return p==Phase.Focus?"Focus":p==Phase.Short?"Short break":"Long break";}
  public static string Hint{get{return Name(Current)+" · Click to "+(run?"pause":"start");}}
@@ -38,7 +38,7 @@ static class Pomodoro {
  }
 }
 
-// Günlük odak süresi ve tamamlanan oturum sayısı; yalnız yerelde, son 366 gün.
+// Daily focus time and number of completed sessions; local only, last 366 days.
 static class Stats {
  public static Func<DateTime> Today=()=>DateTime.Today;
  static SortedDictionary<string,double[]> days;static bool dirty;
@@ -58,7 +58,7 @@ static class Stats {
  public static string Text(double[] v){int m=(int)(v[0]/60);return (m>=60?m/60+" h ":"")+m%60+" min · "+(int)v[1]+(v[1]==1?" session":" sessions");}
 }
 
-// Yarım kalan yazmada eski dosya bozulmaz. Önizlemede hiç yazmaz.
+// An interrupted write does not damage the old file. Preview never writes.
 static class Store {
  public static bool Write(string file,string text){return Write(file,new System.Text.UTF8Encoding(false).GetBytes(text));}
  public static bool Write(string file,byte[] data){
@@ -68,7 +68,7 @@ static class Store {
  }
 }
 
-// Sayaç yüzü: Midnight ince halka, Orbit kısa çizgili yay, Paper yalnız iri rakam. Dolu kısım kalan süredir.
+// Timer face: Midnight has a thin ring, Orbit an arc of short ticks, Paper only large digits. The filled part is the time left.
 class Dial:Control {
  public string Time="25:00",Note="";public double Part=1;public float K=1;public Font Big,Small;readonly string design=Look.Design;
  public Dial(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);SetStyle(ControlStyles.Selectable,false);AccessibleRole=AccessibleRole.Clock;}
@@ -87,7 +87,7 @@ class Dial:Control {
   if(Note!="")Ui.Say(g,Note,Small,Look.Sub,new Rectangle(0,(int)(Width*.23f),Width,(int)(20*K)),TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding);
  }
 }
-// Tur parçaları: bitenler dolu, süren tur geçen süre kadar dolu.
+// Round segments: finished rounds are full, the current one is filled by elapsed time.
 class Steps:Control {
  int n,done;double part;public float K=1;
  public Steps(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);SetStyle(ControlStyles.Selectable,false);AccessibleRole=AccessibleRole.ProgressBar;}
@@ -97,7 +97,7 @@ class Steps:Control {
   for(int i=0;i<n;i++){var r=new RectangleF(i*(w+gap),y,w,h);Ui.Fill(g,r,h/2,Look.Track);double f=i<done?1:i==done?part:0;if(f>0){var s=g.Save();g.SetClip(new RectangleF(r.X,r.Y-1,(float)(w*f),h+2));Ui.Fill(g,r,h/2,Look.Accent);g.Restore(s);}}
  }
 }
-// Son 7 günün odak süresi. Veri yalnız yerel istatistik dosyasından gelir.
+// Focus time for the last 7 days. Data comes only from the local statistics file.
 class Week:Control {
  DateTime day;double[][] v=new double[0][];public float K=1;public Font Strong;public readonly Tip Tip_;int hot=-1;static readonly CultureInfo en=CultureInfo.GetCultureInfo("en-US");
  public Week(float k){K=k;Tip_=new Tip(k);SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);SetStyle(ControlStyles.Selectable,false);AccessibleRole=AccessibleRole.Chart;}

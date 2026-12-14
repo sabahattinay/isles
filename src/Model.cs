@@ -11,7 +11,7 @@ class AppItem{
  public string ShellPath{get{return Packaged?"shell:AppsFolder\\"+Path:Path;}}
 }
 
-// Açık pencereler + sabitler, uygulama bazında toplanmış ve sıralı.
+// Open windows and pins, grouped by app and ordered.
 static class Model {
  public static Settings Set=new Settings();
  public static List<AppItem> Items=new List<AppItem>();
@@ -26,13 +26,13 @@ static class Model {
  static Ident Identify(IntPtr h,int pid){
   string proc,path=Native.ProcessPath(pid,out proc);var p=Native.AppProps(h);string exe=path==""?"":System.IO.Path.GetFileName(path);
   var r=new Ident{Pid=pid,Path=path,Args="",Name=""};
-  // Radar ana penceresi Python simgesi taşıyor. Windows kaydı doğru simgeyi ve açılış hedefini verir.
+  // The Radar main window carries the Python icon. The Windows registration gives the right icon and launch target.
   if(exe.Equals("pythonw.exe",StringComparison.OrdinalIgnoreCase)&&Native.Title(h)=="Radar"
      &&Native.ShellName(@"shell:AppsFolder\id3-preflight")=="Radar"){
    r.Key="app:id3-preflight";r.Name="Radar";r.Packaged=true;r.Path="id3-preflight";return r;
   }
   bool host=exe.Equals("ApplicationFrameHost.exe",StringComparison.OrdinalIgnoreCase);
-  // Paketli uygulamadan açılan alt süreçler de paket kimliği taşır; yalnız paket klasöründekini say.
+  // Child processes started by a packaged app also carry the package identity; count only those in the package folder.
   if(host&&p[0]!=""){r.Packaged=true;r.Path=p[0];}
   else if(proc!=""&&path.IndexOf("\\WindowsApps\\",StringComparison.OrdinalIgnoreCase)>=0){r.Packaged=true;r.Path=proc;}
   if(r.Packaged){r.Key="app:"+r.Path.ToLowerInvariant();r.Name=Native.ShellName("shell:AppsFolder\\"+r.Path);}
@@ -68,7 +68,7 @@ static class Model {
   },IntPtr.Zero);
   foreach(var h in idents.Keys.Where(k=>!seen.Contains(k)).ToList())idents.Remove(h);
   Badges.Forget(h=>!seen.Contains(h));
-  // Kimlikler pencere tutamacına göre sıralanır ki öne gelen pencere simge içinde yer değiştirmesin.
+  // Identities are sorted by window handle so that a window coming to the front does not move within the icon.
   Merge(wins.OrderBy(w=>w.Value.H.ToInt64()).Select(w=>new AppItem{Key=w.Key.Key,Name=w.Key.Name,Path=w.Key.Path,Args=w.Key.Args,Packaged=w.Key.Packaged,Wins=new List<Win>{w.Value}}));
  }
  public static void Merge(IEnumerable<AppItem> windows){
@@ -98,7 +98,7 @@ static class Model {
   if(Set.Pins.RemoveAll(p=>p.Key==i.Key)==0&&i.Path!="")Set.Pins.Add(new Pin{Key=i.Key,Name=i.Name,Path=i.Path,Args=i.Args,Packaged=i.Packaged});
   Save();Scan();
  }
- // Sürüklenen simgeyi hedefin yerine koyar; aradakiler kayar.
+ // Puts the dragged icon in the target's place; the ones in between shift.
  public static void Move(string key,string target){
   int from=Set.Order.IndexOf(key),to=Set.Order.IndexOf(target);if(from<0||to<0||from==to)return;
   Set.Order.RemoveAt(from);Set.Order.Insert(to,key);Save();
@@ -158,7 +158,7 @@ static class Model {
  public static void Close(IntPtr h){Native.PostMessageW(h,0x10,IntPtr.Zero,IntPtr.Zero);}
 }
 
-// Monitörde en üstteki gerçek pencere tüm ekranı kaplıyor mu?
+// Does the topmost real window on the monitor cover the whole screen?
 static class FullScreen {
  static readonly string[] shell={"Progman","WorkerW","Windows.UI.Core.CoreWindow","XamlExplorerHostIslandWindow","MultitaskingViewFrame","ForegroundStaging","Shell_TrayWnd","Shell_SecondaryTrayWnd"};
  static readonly int own=Process.GetCurrentProcess().Id;
@@ -168,7 +168,7 @@ static class FullScreen {
   Native.EnumWindows((h,p)=>{
    if(!Native.IsWindowVisible(h)||Native.IsIconic(h))return true;
    int ex=Native.GetWindowLong(h,-20);
-   // Araç pencereleri, tıklanamayan kaplamalar (ör. ekran kartı katmanı) sayılmaz.
+   // Tool windows and click-through overlays (such as a graphics card overlay) do not count.
    if((ex&(0x80|0x20|0x08000000))!=0||Native.Pid(h)==own||Native.Cloaked(h)||shell.Contains(Native.Class(h)))return true;
    var f=Native.Frame(h);if(f.Width<2||f.Height<2)return true;
    var m=Native.MonitorFromWindow(h,0);if(m==IntPtr.Zero||!done.Add(m))return done.Count<mons.Count;

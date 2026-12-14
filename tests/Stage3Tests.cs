@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
-// 0.3.0: sistem adası. Bütün değiştirme denemeleri sahte cihazda; gerçek ses, ağ, Bluetooth yalnız okunur.
+// 0.3.0: system island. All changes are tried on a fake device; real audio, network and Bluetooth are only read.
 static partial class Tests {
  class FakeAudio:IAudio{
   public string DeviceName="Output a"; public bool On=true,M,Accept=true;public float V=.5f;public string Def="a";public int Sets;

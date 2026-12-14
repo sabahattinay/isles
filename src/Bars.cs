@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-// Ana program ve küçük gözetici süreci ortak kullanır. Bellek için LINQ, WinForms ve Process sınıfı kullanılmaz.
-// ISLES_TEST yalnız otomatik testte verilir: gerçek Windows çubuğu yerine sahte çubuk pencereleri yönetilir.
+// Shared by the main program and the small guard process. LINQ, WinForms and the Process class are avoided to save memory.
+// ISLES_TEST is set only by automated tests: fake bar windows are managed instead of the real Windows taskbar.
 static class Bars {
  delegate bool Visit(IntPtr h,IntPtr p);
  [DllImport("user32.dll")] static extern bool EnumWindows(Visit cb,IntPtr p);
@@ -43,7 +43,7 @@ static class Bars {
  public static void Hide(IntPtr h){ShowWindowAsync(h,0);}
  public static void Show(IntPtr h){ShowWindowAsync(h,8);}
 
- // Yalnız Isles'ın gizlediği çubuklar kaydedilir. İki kopya; son satır dosyanın tam yazıldığını gösterir.
+ // Only the taskbars hidden by Isles are recorded. Two copies; the last line shows that the file was written completely.
  static string StateFile{get{return FileIn("taskbars.state");}}
  public static void SaveState(List<IntPtr> bars){
   var l=new List<string>();foreach(var h in bars)l.Add(h.ToInt64()+" "+Pid(h));l.Add("end "+l.Count);

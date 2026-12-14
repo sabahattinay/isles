@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// Windows çağrıları. Yönetici yetkisi gerektirmez.
+// Windows calls. No administrator rights required.
 static class Native {
  const string U="user32.dll";
  [StructLayout(LayoutKind.Sequential)] struct InputStamp{public int size,time;}
@@ -72,7 +72,7 @@ static class Native {
  [DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(IntPtr h,ref RECT m);
  [DllImport("dwmapi.dll")] public static extern int DwmFlush();
 
- // ---- Çizim yüzeyi ----
+ // ---- Drawing surface ----
  [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc,ref BIH bi,uint usage,out IntPtr bits,IntPtr sec,uint off);
  public static IntPtr CreateSurface(IntPtr dc,Size s,out IntPtr bits){var bi=new BIH{w=s.Width,h=-s.Height,planes=1,bits=32};bi.size=Marshal.SizeOf(bi);return CreateDIBSection(dc,ref bi,0,out bits,IntPtr.Zero,0);}
  [StructLayout(LayoutKind.Sequential)] struct ULW{public int size;public IntPtr dst,pos,sz,src,org;public int key;public IntPtr blend;public int flags;public IntPtr dirty;}
@@ -88,7 +88,7 @@ static class Native {
  [DllImport(U,CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d,int m,ref DEVMODE x);
  public static int RefreshRate(string device){var m=new DEVMODE();m.size=(short)Marshal.SizeOf(m);return EnumDisplaySettingsW(device,-1,ref m)?m.hz:0;}
 
- // ---- Monitörün gerçek dikey yenilemesi ----
+ // ---- The monitor's real vertical refresh ----
  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct KOPEN{[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string name;public uint adapter,luidLow;public int luidHigh;public uint source;}
  [StructLayout(LayoutKind.Sequential)] struct KWAIT{public uint adapter,device,source;}
  [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern int D3DKMTOpenAdapterFromGdiDisplayName(ref KOPEN o);
@@ -121,7 +121,7 @@ static class Native {
  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct DISPDEV{public int size;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string name;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string text;public int flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string id;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string key;}
  [DllImport(U,CharSet=CharSet.Unicode)] static extern bool EnumDisplayDevicesW(string d,int i,ref DISPDEV x,int f);
  static readonly Dictionary<string,string> ids=new Dictionary<string,string>();
- // Takılıp çıkarılınca değişmeyen donanım kimliği; DISPLAY1 numarası değişebilir.
+ // Hardware identity that survives unplugging; the DISPLAY1 number can change.
  public static void ResetDisplays(){ids.Clear();}
  static string MonitorId(string device,Rectangle r){
   string k=device+r,v;if(ids.TryGetValue(k,out v))return v;if(ids.Count>32)ids.Clear();
@@ -130,7 +130,7 @@ static class Native {
  public static string StoreString(object store,Guid fmt,int pid){
   var s=store as IPropertyStore;if(s==null)return "";var k=new PROPKEY{fmt=fmt,pid=pid};PROPVARIANT v;if(s.GetValue(ref k,out v)!=0)return "";string r=v.vt==31&&v.p!=IntPtr.Zero?Marshal.PtrToStringUni(v.p):"";PropVariantClear(ref v);return r??"";
  }
- // ---- Monitörler ----
+ // ---- Monitors ----
  public static List<Mon> Monitors(){
   var list=new List<Mon>();
   EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,(m,dc,r,p)=>{
@@ -141,7 +141,7 @@ static class Native {
   return list;
  }
 
- // ---- Pencere özellikleri (uygulama kimliği) ----
+ // ---- Window properties (app identity) ----
  [StructLayout(LayoutKind.Sequential,Pack=4)] struct PROPKEY{public Guid fmt;public int pid;}
  [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT{public ushort vt,a,b,c;public IntPtr p,q;}
  [ComImport,Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -154,7 +154,7 @@ static class Native {
  }
  [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h,ref Guid iid,out IPropertyStore s);
  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
- // 2 = yeniden açma komutu, 4 = görünen ad, 5 = uygulama kimliği
+ // 2 = relaunch command, 4 = display name, 5 = app identity
  public static string[] AppProps(IntPtr h){
   var res=new[]{"","",""};IPropertyStore s;var iid=typeof(IPropertyStore).GUID;
   if(SHGetPropertyStoreForWindow(h,ref iid,out s)!=0||s==null)return res;
@@ -170,7 +170,7 @@ static class Native {
   return res;
  }
 
- // ---- Simgeler ----
+ // ---- Icons ----
  [ComImport,Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  interface IShellItem{
   [PreserveSig] int BindToHandler(IntPtr c,ref Guid b,ref Guid i,out IntPtr o);

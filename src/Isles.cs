@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly:AssemblyVersion("0.9.6.0")]
 [assembly:AssemblyFileVersion("0.9.6.0")]
 
-// Görünmeyen kontrol penceresi: kısayol ve gözeticinin yaşam kontrolü.
+// Invisible control window: shortcuts and the guard's liveness check.
 class Control_:Form {
  public string Shortcut="";
  static readonly int shell=Native.RegisterWindowMessageW("SHELLHOOK");
@@ -27,12 +27,12 @@ class Control_:Form {
  public void Register(){
   Keys_.Busy.Clear();Shortcut="";for(int i=0;i<Keys_.All.Length;i++)Native.UnregisterHotKey(Handle,i+1);
   for(int i=0;i<Keys_.All.Length;i++){string id=Keys_.All[i][0],t;int m,k;if(!Keys_.Parse(Keys_.Of(id),out m,out k,out t))continue;bool ok=Native.RegisterHotKey(Handle,i+1,(uint)(0x4000|m),(uint)k);if(!ok)Keys_.Busy.Add(id);if(id=="exit"&&ok)Shortcut=t;}
-  // Çıkışın her zaman bir kısayolu olur.
+  // There is always a shortcut to exit.
   if(Shortcut==""&&Keys_.Of("exit")!="Ctrl+Alt+T"&&Native.RegisterHotKey(Handle,1,0x4003,0x54))Shortcut="Ctrl+Alt+T";
   if(Shortcut==""&&Native.RegisterHotKey(Handle,1,0x4007,0x54))Shortcut="Ctrl+Alt+Shift+T";
  }
  protected override void WndProc(ref Message m){if(m.Msg==0x312){int n=(int)m.WParam;if(n==1)App.Quit("shortcut");else if(n>1&&n<=Keys_.All.Length)App.OpenByKey(Keys_.All[n-1][0]);return;}
-  // Uykudan dönüş: ekran kartı yüzeyleri bırakmış olabilir, adalar yeniden kurulur.
+  // Resume from sleep: the graphics card may have dropped the surfaces, so the islands are rebuilt.
   if(m.Msg==0x7E)App.DisplayChanged(); if(m.Msg==0x218&&((int)m.WParam==0x12||(int)m.WParam==7))App.Resume();
   if(Env.Test!=""&&m.Msg==0x80FE){TestHooks.Run((int)m.WParam);return;}
   if(m.Msg==0x31D){Clips.Changed();return;}
@@ -50,12 +50,12 @@ static class App {
  public static bool OldVersionRunning(){if(Env.Test!="")return false;Mutex m;if(!Mutex.TryOpenExisting("Local\\AdalarTrial1",out m))return false;m.Dispose();return true;}
  public static void Quit(string why){Env.Log("quit: "+why);Application.Exit();}
  public static string LastKey="";
- public static void Key(byte k,bool win){LastKey=(win?"Win+":"")+k;if(Env.Test!="")return; // test asla tuş göndermez
+ public static void Key(byte k,bool win){LastKey=(win?"Win+":"")+k;if(Env.Test!="")return; // tests never send keys
   if(win)Native.keybd_event(91,0,0,UIntPtr.Zero);Native.keybd_event(k,0,0,UIntPtr.Zero);Native.keybd_event(k,0,2,UIntPtr.Zero);if(win)Native.keybd_event(91,0,2,UIntPtr.Zero);}
- // Açık panel yeni görünümle aynı yerde yeniden kurulur: not, imleç, kaydırma ve yazı korunur.
+ // The open panel is rebuilt in the same place with the new look: note, caret, scroll position and text are kept.
  public static void RefreshLook(){LookDirty=false;string old=Look.Palette;bool changed=Look.Refresh(Model.Set);var settings=Sheet.Current as SettingsSheet;if(settings!=null)settings.SyncGlass();if(!changed)return;Previews.Hide_();foreach(var d in Docks)d.LookChanged();
   if(old!=Look.Palette&&Sheet.Current!=null){if(Sheet.Current.IsHandleCreated)Sheet.Current.BeginInvoke(new Action(Sheet.Rebuild));else Sheet.Rebuild();}}
- // Ayar ekranından: ada biçimi yeniden kurulur, panel açık kalır.
+ // From the settings screen: the island style is rebuilt and the panel stays open.
  public static void ApplySettings(){RefreshLook();monitorSig="";if(Docks.Count>0)SyncMonitors(Docks.Select(d=>d.Monitor).ToList());Clips.Apply();}
  public static void Resume(){Env.Log("resume");resumed=true;}
  static bool resumed; public static void DisplayChanged(){Native.ResetDisplays();monitorSig="";}
@@ -71,7 +71,7 @@ static class App {
  }
  public static void UpdateAll(){foreach(var d in Docks)if(d.Visible)d.UpdateDock();}
 
- // Monitör takma/çıkarma, çözünürlük ve ölçek değişimi. Uyku sırasında liste boşsa mevcut adalar korunur.
+ // Monitors added or removed, resolution and scale changes. If the list is empty during sleep, the current islands are kept.
  public static bool SyncMonitors(List<Mon> mons){
   if(mons.Count==0)return false;string sig=String.Join(";",mons.Select(m=>m.Sig+"|"+m.Id+"|"+Prefs.Side(m)+"|"+Prefs.Size(m)));if(sig==monitorSig)return false;monitorSig=sig;
   Previews.Hide_();CloseMenu();var old=Docks;Docks=new List<IsleDock>();
@@ -125,7 +125,7 @@ static class App {
  }
  public static void SetMode(bool only){Model.Set.MonitorOnly=only;Model.Save();Previews.Hide_();UpdateAll();}
  static void CloseMenu(){if(Menu!=null)Menu.Close();}
- // Sistem tepsisi: Isles'ın gizlediği çubuk kısa süre gösterilir, adalar o sırada çekilir. Gerçek çubuk gizliyken tepsiye ulaşmanın yolu budur.
+ // System tray: the taskbar hidden by Isles is shown briefly while the islands step aside. This is how to reach the tray while the real taskbar is hidden.
  static EventWaitHandle peek;static DateTime peekEnd;public static bool Peeking{get{return peek!=null;}}
  public static void Peek(){
   if(!Live){Notice.Show("The Windows taskbar is not hidden","This preview does not hide the taskbar. Use the tray icons on the Windows taskbar itself.");return;}
@@ -141,14 +141,14 @@ static class App {
   var r=Popup.Near(m.GetPreferredSize(Size.Empty),d,y);
   m.Closed+=(s,a)=>{if(Menu==m)Menu=null;if(Docks.Count>0)Docks[0].BeginInvoke(new Action(m.Dispose));};
   var watch=new System.Windows.Forms.Timer{Interval=40};
-  // Ada odağı almadığı için menü dışına tıklama ve Esc burada izlenir.
+  // The island does not take focus, so clicks outside the menu and Esc are tracked here.
   watch.Tick+=(s,a)=>{
    if(Menu!=m){watch.Dispose();return;}
    bool click=((Native.GetAsyncKeyState(1)|Native.GetAsyncKeyState(2))&0x8000)!=0;
    if((Native.GetAsyncKeyState(27)&0x8000)!=0||(click&&Native.Pid(Native.WindowFromPoint(Cursor.Position))!=own))m.Close();
   };
   m.Show(r.Location);
-  // Gerçek genişlik ancak açılınca bellidir; adanın üstüne taşarsa geri çekilir.
+  // The real width is known only after opening; if it overlaps the island, it is moved back.
   var real=Popup.Near(m.Size,d,y);if(real.Location!=m.Location)m.Location=real.Location;watch.Start();
  }
 
@@ -172,11 +172,11 @@ static class App {
    Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
    stop=new EventWaitHandle(false,EventResetMode.ManualReset,Env.Name(preview?"StopPreview":"Stop"));stop.Reset();
    if(trial)Env.Log("trial before bars="+Bars.Count());
-   // Önceki oturum ani kapandıysa kalan kaydı önce geri getir.
+   // If the previous session ended abruptly, restore what it left recorded first.
    if(!preview&&Bars.HasState)Bars.Restore(Bars.LoadState());
    shift=0;
    Model.Load();
-   // Yalnız önizlemede, yalnız bellekte: kayıtlı tercihlere dokunmadan efektleri gösterir.
+   // Preview only, in memory only: shows the effects without touching saved preferences.
    if(preview&&args.Contains("effects")){Model.Set.Glass="medium";Model.Set.Motion="on";}
    if(preview)foreach(var p in Pal.All)if(args.Contains(p.Id)||p.Light&&args.Contains("light"))Look.Choose(Model.Set,p.Id);
    Look.Refresh(Model.Set);Active=Native.GetForegroundWindow();Model.Scan();

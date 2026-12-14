@@ -7,8 +7,8 @@ using System.Threading;
 [assembly:AssemblyTitle("Isles guard")]
 [assembly:AssemblyProduct("Isles")]
 
-// Çubuk gizliyken ana programı izler; kapanma, kilitlenme ya da durdurma işaretinde çubukları geri getirir.
-// Ayrı ve 32 bit: bellek için. Ana programın dosyası bozulsa bile çalışır.
+// Watches the main program while the taskbar is hidden; restores the taskbars on exit, hang or a stop signal.
+// Separate and 32-bit to save memory. Works even if the main program's file is damaged.
 static class GuardMain {
  const int NoBars=2;
  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access,bool inherit,int pid);
@@ -19,10 +19,10 @@ static class GuardMain {
   var parent=OpenProcess(0x100000,false,id);if(parent==IntPtr.Zero)return 1;
   var window=new IntPtr(hwnd);
   var stop=new EventWaitHandle(false,EventResetMode.ManualReset,Bars.Name("Stop"));
-  // Kısa süreli gösterme: sistem tepsisi simgelerine ulaşmak için. Ana program kapatır; en çok 30 sn sürer.
+  // Temporary show: for reaching system tray icons. The main program ends it; lasts 30 s at most.
   var peek=new EventWaitHandle(false,EventResetMode.ManualReset,Bars.Name("Peek"));
   EventWaitHandle legacy=null;
-  // Eski sürümün Restore.cmd dosyası çalıştırılırsa Isles da bırakır.
+  // If the old version's Restore.cmd is run, Isles lets go as well.
   if(Bars.Test=="")legacy=new EventWaitHandle(false,EventResetMode.ManualReset,"Local\\AdalarTrialStop");
   var mine=Bars.LoadState();
   try{
@@ -40,7 +40,7 @@ static class GuardMain {
      peeking=0;var add=false;int shown=0;var alive=new List<IntPtr>();foreach(var h in mine)if(Bars.Is(h))alive.Add(h);
      var now=new List<IntPtr>();foreach(var h in Bars.All())if(Bars.IsWindowVisible(h)){now.Add(h);if(!alive.Contains(h)){alive.Add(h);add=true;}}
      if(now.Count>0){
-      // Önce kayıt, sonra gizleme: arada çökme olursa Restore neyi geri getireceğini bilir.
+      // Record first, then hide: if a crash happens in between, Restore knows what to bring back.
       if(add||alive.Count!=mine.Count||!Bars.HasState){mine=alive;Bars.SaveState(mine);Bars.Log("guard hiding bars="+mine.Count);}
       foreach(var h in now){Bars.Hide(h);shown++;fights.Enqueue(Environment.TickCount);}
       while(fights.Count>0&&unchecked(Environment.TickCount-fights.Peek())>10000)fights.Dequeue();

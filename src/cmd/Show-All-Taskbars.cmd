@@ -1,3 +1,3 @@
 @echo off
-rem ZORLA: kim gizlemis olursa olsun butun Windows cubuklarini gosterir.
+rem FORCE: shows every Windows taskbar, whoever hid it.
 start "" "%~dp0Isles.exe" show-all-taskbars
