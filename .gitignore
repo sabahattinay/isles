@@ -6,6 +6,9 @@
 !/build.cmd
 !/test.cmd
 !/src/
+!/docs/
+/docs/*
+!/docs/*.png
 !/tests/
 /tests/*
 !/tests/*.cs

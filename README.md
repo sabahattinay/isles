@@ -2,6 +2,20 @@
 
 A taskbar replacement for Windows, made of small floating islands at the edge of the screen.
 
+Designed, specified and tested by me; code written with AI assistance (Claude Code, Codex).
+
+## Screenshots
+
+Quick notes, Midnight theme:
+
+![Quick notes panel in the Midnight theme](docs/midnight-notes.png)
+
+| Focus timer, Paper theme | Clipboard history, Orbit theme | System panel, Midnight theme |
+|---|---|---|
+| ![Focus timer in the Paper theme](docs/paper-focus.png) | ![Clipboard history in the Orbit theme](docs/orbit-clipboard.png) | ![System panel in the Midnight theme](docs/midnight-system.png) |
+
+Screenshots use sample data.
+
 ## Features
 
 - Open and pinned apps, with live window previews, on every monitor
